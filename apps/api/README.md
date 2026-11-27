@@ -557,6 +557,12 @@ The signed-in user's own cart; every success returns the whole cart.
 | `POST` | `/orders/:idOrOrderNumber/refunds` | 👑   | Refund part or all of the order's PAID card or PayPal charge (`amount`, `Idempotency-Key` required); a PENDING REFUND goes to the provider through the outbox; an order is refunded once (409 `alreadyRefunded` while a PENDING or PAID refund exists); 409 `refundExceedsPaid` above the PAID charge, `notRefundable` without a paid online charge                                                                           |
 | `POST` | `/payments/:id/retry`              | 👑   | Retry a FAILED REFUND as a new PENDING one with the same amount (`Idempotency-Key` required); 409 for anything but a FAILED refund                                                                                                                                                                                                                                                                                            |
 
+### Dashboard
+
+| Method | Path                 | Auth | Description                                                                                                                                                                                                          |
+| :----- | :------------------- | :--- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/dashboard/summary` | 👑   | Overview KPIs: pending and awaiting-payment orders (online, not COD), paid revenue (PAID charges minus PAID refunds) and paid orders, active and total products (deleted included), low-stock variants and the threshold |
+
 ### Health
 
 Not under `/api/v1`: the probes sit at the root and are not versioned, so their path does not

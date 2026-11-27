@@ -198,6 +198,19 @@ export abstract class BaseRepository<T extends BaseEntity> {
     return rows.map(({ id }) => id);
   }
 
+  /**
+   * The first row of a hand-written query, for an aggregate the criteria
+   * cannot express (several counts over different tables in one statement).
+   * Runs in the open transaction, if any.
+   */
+  protected async selectRow<R>(sql: string, params: unknown[]): Promise<R> {
+    const [row] = await this.em
+      .getConnection()
+      .execute<R[]>(sql, params, 'all', this.em.getTransactionContext());
+
+    return row;
+  }
+
   protected async reloadEntity(entity: T): Promise<T | null> {
     return await this.em.refresh(entity, {
       filters: { softDelete: false },
