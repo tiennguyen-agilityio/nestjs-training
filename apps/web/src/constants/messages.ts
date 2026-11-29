@@ -126,6 +126,7 @@ export const API_FALLBACK_ERRORS = {
   CART_REMOVE: 'Could not remove the item',
   CART_MERGE: 'Could not merge your cart',
   INVENTORY_LOAD: 'Could not load inventory',
+  DASHBOARD_SUMMARY_LOAD: 'Could not load the dashboard summary',
   INVENTORY_ITEM_LOAD: 'Could not load the variant stock',
   STOCK_RESTOCK: 'Could not restock',
   STOCK_ADJUST: 'Could not adjust the stock',

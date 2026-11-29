@@ -20,6 +20,39 @@ export const formatPrice = (
     maximumFractionDigits: 2,
   }).format(amount)
 
+/** Numbers under this many are shown in full by the compact formatters. */
+const COMPACT_FROM = 1000
+
+/**
+ * A count for a KPI tile: in full under 1,000, then shortened with at most
+ * one decimal ("1.2K", "10K", "1M").
+ */
+export const formatCompactNumber = (value: number, locale = 'en-US'): string =>
+  new Intl.NumberFormat(
+    locale,
+    Math.abs(value) < COMPACT_FROM
+      ? undefined
+      : { notation: 'compact', maximumFractionDigits: 1 },
+  ).format(value)
+
+/**
+ * An amount for a KPI tile: `formatPrice` under 1,000, then shortened with at
+ * most one decimal ("$12.3K", "$2.5M").
+ */
+export const formatCompactPrice = (
+  amount: number,
+  locale = 'en-US',
+  currency = 'USD',
+): string =>
+  Math.abs(amount) < COMPACT_FROM
+    ? formatPrice(amount, locale, currency)
+    : new Intl.NumberFormat(locale, {
+        style: 'currency',
+        currency,
+        notation: 'compact',
+        maximumFractionDigits: 1,
+      }).format(amount)
+
 /**
  * Returns up to 2 initials from first and last name.
  * @param firstName - The first name to get initials from.

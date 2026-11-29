@@ -68,5 +68,6 @@ export const API_ROUTES = {
   SHIPPING_METHODS: `${API_BASE_URL}/api/v1/shipping-methods`,
   CART: `${API_BASE_URL}/api/v1/cart`,
   INVENTORY: `${API_BASE_URL}/api/v1/inventory`,
+  DASHBOARD_SUMMARY: `${API_BASE_URL}/api/v1/dashboard/summary`,
   PRODUCT_VARIANTS: `${API_BASE_URL}/api/v1/product-variants`,
 }

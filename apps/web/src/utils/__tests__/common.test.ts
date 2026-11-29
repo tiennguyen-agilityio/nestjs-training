@@ -1,4 +1,6 @@
 import {
+  formatCompactNumber,
+  formatCompactPrice,
   formatUserListEmailForDisplay,
   formatPrice,
   getNameInitials,
@@ -24,6 +26,26 @@ describe('formatPrice', () => {
     expect(formatted).toMatch(/1/)
     expect(formatted).toMatch(/234/)
     expect(formatted).toMatch(/50/)
+  })
+})
+
+describe('formatCompactNumber', () => {
+  it('formatCompactNumber shortens from 1,000 up', () => {
+    expect(formatCompactNumber(999)).toBe('999')
+    expect(formatCompactNumber(1000)).toBe('1K')
+    expect(formatCompactNumber(1200)).toBe('1.2K')
+    expect(formatCompactNumber(10000)).toBe('10K')
+    expect(formatCompactNumber(1000000)).toBe('1M')
+  })
+})
+
+describe('formatCompactPrice', () => {
+  it('formatCompactPrice shortens from $1,000 up', () => {
+    expect(formatCompactPrice(0)).toBe('$0.00')
+    expect(formatCompactPrice(999.99)).toBe('$999.99')
+    expect(formatCompactPrice(1000)).toBe('$1K')
+    expect(formatCompactPrice(12345.67)).toBe('$12.3K')
+    expect(formatCompactPrice(2500000)).toBe('$2.5M')
   })
 })
 

@@ -74,7 +74,7 @@ export const DASHBOARD_DISABLED_HINT = 'Coming soon'
 
 export const DASHBOARD_MENU: DashboardMenuItem[] = [
   {
-    label: 'Dashboard',
+    label: 'Overview',
     href: ROUTES.DASHBOARD,
     icon: LayoutDashboard,
     match: 'exact',
