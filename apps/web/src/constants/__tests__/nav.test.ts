@@ -15,6 +15,13 @@ describe('nav constants', () => {
     expect(MENU_DISABLED_HINT).toBe('Coming soon')
   })
 
+  it('DASHBOARD_MENU names the dashboard home Overview', () => {
+    expect(DASHBOARD_MENU[0]).toMatchObject({
+      label: 'Overview',
+      href: ROUTES.DASHBOARD,
+    })
+  })
+
   it('only disables favorites and settings entries in dashboard', () => {
     const disabledByLabel = DASHBOARD_MENU.filter((item) => item.disabled).map(
       (item) => item.label,
