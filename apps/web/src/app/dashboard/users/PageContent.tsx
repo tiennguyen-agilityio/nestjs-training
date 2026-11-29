@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { Download, Printer, UserPlus } from 'lucide-react'
-import { toast } from 'sonner'
 
 // Types
 import type { UserRole } from '@repo/constants'
@@ -10,7 +9,7 @@ import type { User } from '@/types/user'
 
 // Constants
 import { ROUTES } from '@/constants/routes'
-import { SUCCESS_MESSAGES } from '@/constants/messages'
+import { DIALOG_MESSAGES, SUCCESS_MESSAGES } from '@/constants/messages'
 import {
   ROLE_FILTER_OPTIONS,
   STATUS_FILTER_OPTIONS,
@@ -37,8 +36,27 @@ import { EditUserForm } from '@/sections/EditUserForm'
 
 // Utils
 import { userUrlSchema } from '@/utils/url'
-import { getErrorMessage } from '@/utils/form'
 import ListBody from '@/components/ListBody'
+
+interface PendingRoleChange {
+  id: string
+  label: string
+  role: UserRole
+}
+
+const getUserLabel = (user: User | null): string => {
+  if (!user) return DIALOG_MESSAGES.USER.FALLBACK_LABEL
+  const name = [user.firstName, user.lastName]
+    .filter(
+      (part): part is string =>
+        typeof part === 'string' && part.trim().length > 0,
+    )
+    .join(' ')
+    .trim()
+  if (name.length > 0) return name
+  const email = user.email?.trim() ?? ''
+  return email.length > 0 ? email : DIALOG_MESSAGES.USER.FALLBACK_LABEL
+}
 
 export const PageContent = () => {
   const { state, update: updateUrl } = useUrlState(userUrlSchema)
@@ -70,15 +88,15 @@ export const PageContent = () => {
   const totalPages = Math.max(1, meta?.pageCount ?? 1)
   const totalCount = meta?.totalCount ?? users.length
   const showingCount = users.length
-  const [pendingRoleUserId, setPendingRoleUserId] = useState<string | null>(
-    null,
-  )
+  const [pendingRoleChange, setPendingRoleChange] =
+    useState<PendingRoleChange | null>(null)
   const [pendingDeleteUser, setPendingDeleteUser] = useState<User | null>(null)
   const [pendingEditUser, setPendingEditUser] = useState<User | null>(null)
   const [optimisticRoles, setOptimisticRoles] = useState<
     Partial<Record<string, UserRole>>
   >({})
-  const { mutate: updateUserRoleMutate } = useUpdateUserRole()
+  const { mutate: updateUserRoleMutate, isPending: isRolePending } =
+    useUpdateUserRole()
   const { mutate: deleteUserMutate, isPending: isDeletePending } =
     useDeleteUser()
 
@@ -123,30 +141,11 @@ export const PageContent = () => {
   const handleUserRoleUpdate = (user: User, nextRole: UserRole) => {
     const userId = user.id
     if (!userId) return
-
-    setOptimisticRoles((current) => ({ ...current, [userId]: nextRole }))
-    setPendingRoleUserId(userId)
-    updateUserRoleMutate(
-      { id: userId, role: nextRole },
-      {
-        onSuccess: () => {
-          toast.success(SUCCESS_MESSAGES.USER_ROLE_UPDATED)
-        },
-        onError: (error) => {
-          setOptimisticRoles((current) => {
-            const next = { ...current }
-            delete next[userId]
-            return next
-          })
-          toast.error(getErrorMessage(error))
-        },
-        onSettled: () => {
-          setPendingRoleUserId((current) =>
-            current === userId ? null : current,
-          )
-        },
-      },
-    )
+    setPendingRoleChange({
+      id: userId,
+      label: getUserLabel(user),
+      role: nextRole,
+    })
   }
 
   const handleUserDeleteRequest = (user: User) => {
@@ -159,22 +158,7 @@ export const PageContent = () => {
     setPendingEditUser(user)
   }
 
-  const pendingDeleteLabel = (() => {
-    if (!pendingDeleteUser) {
-      return 'this user'
-    }
-    const name = [pendingDeleteUser.firstName, pendingDeleteUser.lastName]
-      .filter(
-        (part): part is string =>
-          typeof part === 'string' && part.trim().length > 0,
-      )
-      .join(' ')
-      .trim()
-    if (name.length > 0) {
-      return name
-    }
-    return pendingDeleteUser.email ?? 'this user'
-  })()
+  const pendingDeleteLabel = getUserLabel(pendingDeleteUser)
 
   return (
     <div className="flex flex-col gap-6">
@@ -193,6 +177,37 @@ export const PageContent = () => {
           </p>
         )}
         textAction="Delete"
+      />
+      <ConfirmActionDialog
+        data-testid="modal-confirm-role-change"
+        item={pendingRoleChange}
+        onClose={() => setPendingRoleChange(null)}
+        mutate={(id, options) => {
+          if (!pendingRoleChange) return
+          const { role } = pendingRoleChange
+          updateUserRoleMutate(
+            { id, role },
+            {
+              onSuccess: () => {
+                setOptimisticRoles((current) => ({ ...current, [id]: role }))
+                options.onSuccess()
+              },
+              onError: options.onError,
+            },
+          )
+        }}
+        isPending={isRolePending}
+        successMessage={SUCCESS_MESSAGES.USER_ROLE_UPDATED}
+        title={DIALOG_MESSAGES.USER.ROLE_CHANGE.TITLE}
+        renderDescription={(change) =>
+          change
+            ? DIALOG_MESSAGES.USER.ROLE_CHANGE.DESCRIPTION[change.role](
+                change.label,
+              )
+            : null
+        }
+        textAction={DIALOG_MESSAGES.USER.ROLE_CHANGE.ACTION}
+        actionVariant="destructive"
       />
       <EditUserForm
         open={pendingEditUser !== null}
@@ -309,9 +324,7 @@ export const PageContent = () => {
                 onRequestRoleChange={handleUserRoleUpdate}
                 onRequestEdit={handleUserEditRequest}
                 onRequestDelete={handleUserDeleteRequest}
-                isRoleDisabled={
-                  pendingRoleUserId === user.id || Boolean(user.deletedAt)
-                }
+                isRoleDisabled={Boolean(user.deletedAt)}
                 isEditDisabled={Boolean(user.deletedAt)}
                 isDeleteDisabled={isDeletePending || Boolean(user.deletedAt)}
               />

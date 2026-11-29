@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -12,6 +13,7 @@ import { PAGE_SIZE } from '@/constants/common'
 import { ROUTES } from '@/constants/routes'
 import {
   API_FALLBACK_ERRORS,
+  DIALOG_MESSAGES,
   ERROR_MESSAGES,
   SUCCESS_MESSAGES,
 } from '@/constants/messages'
@@ -207,6 +209,18 @@ const usersFixture = [
   },
 ]
 
+const chooseRole = async (
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+  label: 'User' | 'Admin',
+) => {
+  await user.click(
+    screen.getByRole('button', { name: `Change role for ${name}` }),
+  )
+  const menu = await screen.findByRole('menu')
+  await user.click(within(menu).getByRole('menuitem', { name: label }))
+}
+
 function renderUsersPage() {
   mockUseSearchParams.mockImplementation(
     () =>
@@ -237,6 +251,7 @@ describe('Dashboard users page', () => {
     mockToastSuccess.mockReset()
     mockUseUpdateUserRole.mockReturnValue({
       mutate: mutateUserRoleMock,
+      isPending: false,
     } as unknown as ReturnType<typeof useUpdateUserRole>)
     mockUseUpdateUserInfo.mockReturnValue({
       mutate: mutateUserInfoMock,
@@ -445,6 +460,9 @@ describe('Dashboard users page', () => {
     await user.click(screen.getByRole('button', { name: /Delete Julian/i }))
     expect(screen.getByTestId('modal-confirm-delete-user')).toBeInTheDocument()
     expect(screen.getByText('Delete user?')).toBeInTheDocument()
+    expect(screen.getByTestId('modal-confirm-delete-user')).toHaveTextContent(
+      DIALOG_MESSAGES.USER.DELETE.DESCRIPTION('Julian Vance'),
+    )
 
     await user.click(screen.getByRole('button', { name: /^delete$/i }))
 
@@ -491,5 +509,204 @@ describe('Dashboard users page', () => {
 
     mutateArgs?.onSuccess?.()
     expect(mockToastSuccess).toHaveBeenCalledWith(SUCCESS_MESSAGES.USER_DELETED)
+  })
+  it('opens a role confirmation naming the user and the new role', async () => {
+    const user = userEvent.setup()
+    renderUsersPage()
+
+    await chooseRole(user, 'Elena Rossi', 'Admin')
+
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveTextContent(DIALOG_MESSAGES.USER.ROLE_CHANGE.TITLE)
+    expect(dialog).toHaveTextContent(
+      DIALOG_MESSAGES.USER.ROLE_CHANGE.DESCRIPTION[UserRole.ADMIN](
+        'Elena Rossi',
+      ),
+    )
+    expect(
+      within(dialog).getByRole('button', {
+        name: DIALOG_MESSAGES.USER.ROLE_CHANGE.ACTION,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Cancel' }),
+    ).toBeInTheDocument()
+    expect(mutateUserRoleMock).not.toHaveBeenCalled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+
+    await chooseRole(user, 'Julian Vance', 'User')
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      DIALOG_MESSAGES.USER.ROLE_CHANGE.DESCRIPTION[UserRole.USER](
+        'Julian Vance',
+      ),
+    )
+    expect(mutateUserRoleMock).not.toHaveBeenCalled()
+  })
+
+  it('cancelling the role confirmation keeps the role and calls no API', async () => {
+    const user = userEvent.setup()
+    renderUsersPage()
+
+    await chooseRole(user, 'Elena Rossi', 'Admin')
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(mutateUserRoleMock).not.toHaveBeenCalled()
+    expect(
+      screen.getByRole('button', { name: 'Change role for Elena Rossi' }),
+    ).toHaveTextContent(UserRole.USER)
+  })
+
+  it("disables the menu item of the user's current role", async () => {
+    const user = userEvent.setup()
+    renderUsersPage()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Change role for Elena Rossi' }),
+    )
+    const menu = await screen.findByRole('menu')
+    const currentRoleItem = within(menu).getByRole('menuitem', { name: 'User' })
+    expect(currentRoleItem).toHaveAttribute('aria-disabled', 'true')
+
+    await user.click(currentRoleItem)
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(mutateUserRoleMock).not.toHaveBeenCalled()
+  })
+
+  it('names the user by email when the name is empty', async () => {
+    const user = userEvent.setup()
+    mockUseUsers.mockReturnValue({
+      ...mockUsersByApiParams(),
+      users: [
+        {
+          id: 'u-9',
+          email: 'no.name@sensorybrew.com',
+          firstName: '',
+          lastName: '',
+          role: UserRole.USER,
+          status: UserStatus.ACTIVE,
+        },
+      ],
+    } as unknown as ReturnType<typeof useUsers>)
+    renderUsersPage()
+
+    await chooseRole(user, 'no.name@sensorybrew.com', 'Admin')
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      DIALOG_MESSAGES.USER.ROLE_CHANGE.DESCRIPTION[UserRole.ADMIN](
+        'no.name@sensorybrew.com',
+      ),
+    )
+  })
+  it('changes the role only after confirming', async () => {
+    const user = userEvent.setup()
+    renderUsersPage()
+
+    await chooseRole(user, 'Elena Rossi', 'Admin')
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: DIALOG_MESSAGES.USER.ROLE_CHANGE.ACTION,
+      }),
+    )
+
+    expect(mutateUserRoleMock).toHaveBeenCalledTimes(1)
+    expect(mutateUserRoleMock).toHaveBeenCalledWith(
+      { id: 'u-2', role: UserRole.ADMIN },
+      expect.objectContaining({
+        onSuccess: expect.any(Function),
+        onError: expect.any(Function),
+      }),
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Change role for Elena Rossi',
+        hidden: true,
+      }),
+    ).toHaveTextContent(UserRole.USER)
+  })
+
+  it('keeps the new role after success while the list still returns the old one', async () => {
+    const user = userEvent.setup()
+    const { rerender } = renderUsersPage()
+
+    await chooseRole(user, 'Elena Rossi', 'Admin')
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: DIALOG_MESSAGES.USER.ROLE_CHANGE.ACTION,
+      }),
+    )
+    const options = mutateUserRoleMock.mock.calls[0]?.[1] as
+      { onSuccess?: () => void } | undefined
+    act(() => {
+      options?.onSuccess?.()
+    })
+
+    expect(mockToastSuccess).toHaveBeenCalledWith(
+      SUCCESS_MESSAGES.USER_ROLE_UPDATED,
+    )
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('button', { name: 'Change role for Elena Rossi' }),
+    ).toHaveTextContent(UserRole.ADMIN)
+
+    rerender(<PageContent />)
+
+    expect(
+      screen.getByRole('button', { name: 'Change role for Elena Rossi' }),
+    ).toHaveTextContent(UserRole.ADMIN)
+  })
+
+  it('shows the role API error in the dialog and keeps the old role', async () => {
+    const user = userEvent.setup()
+    renderUsersPage()
+
+    await chooseRole(user, 'Elena Rossi', 'Admin')
+    const dialog = await screen.findByRole('alertdialog')
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: DIALOG_MESSAGES.USER.ROLE_CHANGE.ACTION,
+      }),
+    )
+    const options = mutateUserRoleMock.mock.calls[0]?.[1] as
+      { onError?: (error: unknown) => void } | undefined
+    act(() => {
+      options?.onError?.(new Error('Role update failed'))
+    })
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+      'Role update failed',
+    )
+    expect(
+      screen.getByRole('button', {
+        name: 'Change role for Elena Rossi',
+        hidden: true,
+      }),
+    ).toHaveTextContent(UserRole.USER)
+
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: 'Cancel',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('button', { name: 'Change role for Elena Rossi' }),
+    ).toHaveTextContent(UserRole.USER)
+    expect(mutateUserRoleMock).toHaveBeenCalledTimes(1)
   })
 })
