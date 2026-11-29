@@ -249,8 +249,8 @@ export class OrderService {
 
   /**
    * An admin moves any order's shipping status along the allowed moves; an
-   * order with a refund line moves no further. RETURNED cancels the order
-   * without a refund.
+   * order with a refund line moves no further. DELIVERED completes the order;
+   * RETURNED cancels it without a refund.
    */
   updateShippingStatus(
     idOrOrderNumber: string,
@@ -529,6 +529,10 @@ export class OrderService {
     }
   }
 
+  /**
+   * Sells each item's held stock, marks a PENDING cash on delivery charge
+   * PAID and completes the order, saved together.
+   */
   private async deliverLocked(order: Order, actorId: ActorId): Promise<void> {
     const items = [...order.items.getItems()].sort((a, b) =>
       a.productVariant.id.localeCompare(b.productVariant.id),
@@ -556,6 +560,7 @@ export class OrderService {
         payment.completedAt = new Date();
       }
     }
+    order.status = OrderStatus.COMPLETED;
     await this.orderRepository.saveDelivered(order, actorId);
   }
 
@@ -594,10 +599,6 @@ export class OrderService {
       paymentHeld: [
         ORDER.NOT_CANCELLABLE('under payment review'),
         ERROR_DESCRIPTIONS.ORDER.PAYMENT_HELD_ADMIN,
-      ],
-      notDelivered: [
-        ORDER.NOT_COMPLETABLE_UNDELIVERED,
-        ERROR_DESCRIPTIONS.ORDER.NOT_COMPLETABLE_UNDELIVERED,
       ],
     };
     return this.statusNotAllowed('status', ...refusals[block]);

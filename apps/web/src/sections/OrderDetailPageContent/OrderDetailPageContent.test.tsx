@@ -240,10 +240,10 @@ describe('OrderDetailPageContent', () => {
     expect(within(items).getByText(formatPrice(11)).tagName).toBe('S')
     expect(within(items).getByText(/× 2/)).toBeInTheDocument()
     expect(
-      within(items).getByText(
+      within(items).queryByText(
         'Names and prices copied when the order was placed',
       ),
-    ).toBeInTheDocument()
+    ).toBeNull()
   })
 
   it('shows Subtotal, Shipping · <method>, VAT (10%) and Total amount', () => {

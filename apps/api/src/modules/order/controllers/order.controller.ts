@@ -247,7 +247,7 @@ export class OrderController {
   @ApiOperation({
     summary: "Change any order's status (admin)",
     description:
-      "Allowed: PENDING → CONFIRMED or CANCELLED; CONFIRMED → COMPLETED or CANCELLED. CONFIRMED needs a cash on delivery order or a PAID charge; CANCELLED needs shipping PENDING and no charge held for review; COMPLETED needs shipping DELIVERED. Any other move returns 409 and saves nothing. CANCELLED does the cancel steps in one transaction: each item's held stock is released (RELEASE), PENDING charges become FAILED and an open checkout session is expired through the outbox. Nothing is refunded: a PAID CARD or PAYPAL charge stays PAID until the admin refunds the order with POST /orders/{idOrOrderNumber}/refunds. A UUID looks up by id, anything else by orderNumber.",
+      "Allowed: PENDING → CONFIRMED or CANCELLED; CONFIRMED → CANCELLED. An order becomes COMPLETED only when its shipping is set to DELIVERED; COMPLETED here returns 409. CONFIRMED needs a cash on delivery order or a PAID charge; CANCELLED needs shipping PENDING and no charge held for review. Any other move returns 409 and saves nothing. CANCELLED does the cancel steps in one transaction: each item's held stock is released (RELEASE), PENDING charges become FAILED and an open checkout session is expired through the outbox. Nothing is refunded: a PAID CARD or PAYPAL charge stays PAID until the admin refunds the order with POST /orders/{idOrOrderNumber}/refunds. A UUID looks up by id, anything else by orderNumber.",
   })
   @ApiDataResponse(HttpStatus.OK, ResponseOrderDto)
   @ApiStatusChangeErrors(
@@ -267,10 +267,6 @@ export class OrderController {
       ERROR_MESSAGES.ORDER.NOT_CANCELLABLE('under payment review'),
       ERROR_DESCRIPTIONS.ORDER.PAYMENT_HELD_ADMIN,
     ],
-    [
-      ERROR_MESSAGES.ORDER.NOT_COMPLETABLE_UNDELIVERED,
-      ERROR_DESCRIPTIONS.ORDER.NOT_COMPLETABLE_UNDELIVERED,
-    ],
   ])
   updateStatus(
     @AuthUser() user: User,
@@ -286,7 +282,7 @@ export class OrderController {
   @ApiOperation({
     summary: "Change any order's shipping status (admin)",
     description:
-      'Allowed: PENDING → SHIPPING; SHIPPING → DELIVERED or RETURNED, only while the order is CONFIRMED and has no REFUND line (PENDING, PAID or FAILED); RETURNED also needs no charge held for review. Any other move returns 409 and saves nothing. DELIVERED records a SALE per item (stock and held stock both drop) and marks a cash on delivery charge PAID. RETURNED runs the cancel steps and makes the order CANCELLED without a refund; the admin refunds it in a separate step. A UUID looks up by id, anything else by orderNumber.',
+      'Allowed: PENDING → SHIPPING; SHIPPING → DELIVERED or RETURNED, only while the order is CONFIRMED and has no REFUND line (PENDING, PAID or FAILED); RETURNED also needs no charge held for review. Any other move returns 409 and saves nothing. DELIVERED records a SALE per item (stock and held stock both drop), marks a cash on delivery charge PAID and sets the order COMPLETED. RETURNED runs the cancel steps and makes the order CANCELLED without a refund; the admin refunds it in a separate step. A UUID looks up by id, anything else by orderNumber.',
   })
   @ApiDataResponse(HttpStatus.OK, ResponseOrderDto)
   @ApiStatusChangeErrors(

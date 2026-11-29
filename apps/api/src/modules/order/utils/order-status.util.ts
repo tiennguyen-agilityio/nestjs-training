@@ -18,7 +18,7 @@ export interface StatusFacts {
 }
 
 export type OrderMoveBlock =
-  'notAMove' | 'unpaidOnline' | 'shipped' | 'paymentHeld' | 'notDelivered';
+  'notAMove' | 'unpaidOnline' | 'shipped' | 'paymentHeld';
 
 export type ShippingMoveBlock =
   'notAMove' | 'refunded' | 'notConfirmed' | 'paymentHeld';
@@ -27,7 +27,8 @@ const ORDER_STATUS_MOVES: Readonly<
   Record<OrderStatus, readonly OrderStatus[]>
 > = {
   [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
-  [OrderStatus.CONFIRMED]: [OrderStatus.COMPLETED, OrderStatus.CANCELLED],
+  // COMPLETED is never a move: setting the shipping to DELIVERED completes the order.
+  [OrderStatus.CONFIRMED]: [OrderStatus.CANCELLED],
   [OrderStatus.COMPLETED]: [],
   [OrderStatus.CANCELLED]: [],
 };
@@ -67,10 +68,6 @@ export const orderMoveBlockOf = (
     case OrderStatus.CANCELLED:
       if (facts.shippingStatus !== ShippingStatus.PENDING) return 'shipped';
       return hasHeldCharge(facts) ? 'paymentHeld' : null;
-    case OrderStatus.COMPLETED:
-      return facts.shippingStatus === ShippingStatus.DELIVERED
-        ? null
-        : 'notDelivered';
     default:
       return null;
   }

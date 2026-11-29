@@ -120,7 +120,6 @@ describe('OrderStatusPanel', () => {
 
     expect(optionsOf('Order')).toEqual([
       { label: 'Order → Pending', disabled: true },
-      { label: 'Order → Completed', disabled: true },
       { label: 'Order → Cancelled', disabled: true },
     ])
     expect(optionsOf('Shipping')).toEqual([
@@ -137,10 +136,37 @@ describe('OrderStatusPanel', () => {
 
     expect(optionsOf('Order')).toEqual([
       { label: 'Order → Confirmed', disabled: false },
-      { label: 'Order → Completed', disabled: true },
       { label: 'Order → Cancelled', disabled: false },
     ])
     expect(optionsOf('Shipping').every((option) => option.disabled)).toBe(true)
+  })
+
+  it('OrderStatusPanel never lists Order → Completed (AC3)', async () => {
+    const { user } = renderPanel(shippingOrder)
+
+    await openSelect(user)
+
+    expect(
+      screen.queryByRole('option', { name: 'Order → Completed' }),
+    ).toBeNull()
+    expect(optionsOf('Order')).toEqual([
+      { label: 'Order → Pending', disabled: true },
+      { label: 'Order → Cancelled', disabled: true },
+    ])
+  })
+
+  it('OrderStatusPanel shows a delivered COMPLETED order as closed (AC3)', () => {
+    renderPanel({
+      status: OrderStatus.COMPLETED,
+      shippingStatus: ShippingStatus.DELIVERED,
+      allowedStatuses: [],
+      allowedShippingStatuses: [],
+    })
+
+    expect(
+      screen.getByText('This order is closed. No further changes.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Next status' })).toBeNull()
   })
 
   it('OrderStatusPanel shows no further changes when nothing is allowed', () => {

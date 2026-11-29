@@ -39,7 +39,8 @@ const ORDER_PREFIX = 'order:'
 const SHIPPING_PREFIX = 'shipping:'
 
 /**
- * The admin's "Update status" panel: lists every other order and shipping
+ * The admin's "Update status" panel: lists every other order status but
+ * Completed (an order completes when it is delivered) and every other shipping
  * status, enables the ones the API allows now and applies the chosen one.
  * Cancelling and marking returned ask first; every other step applies at once.
  */
@@ -60,8 +61,9 @@ export default function OrderStatusPanel({
 
   const allowedStatuses = order.allowedStatuses ?? []
   const allowedShippingStatuses = order.allowedShippingStatuses ?? []
+  // Delivery completes an order, so Completed is never offered as a step.
   const orderSteps = Object.values(OrderStatus).filter(
-    (status) => status !== order.status,
+    (status) => status !== order.status && status !== OrderStatus.COMPLETED,
   )
   const shippingSteps = Object.values(ShippingStatus).filter(
     (status) => status !== order.shippingStatus,
