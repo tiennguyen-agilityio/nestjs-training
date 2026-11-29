@@ -19,6 +19,7 @@ import {
   getOrderStatusPresentation,
   getPaymentStatusPresentation,
   getShippingStatusPresentation,
+  getShopperPaymentStatus,
 } from '@/utils/order'
 import { cn } from '@/utils/styles'
 
@@ -37,7 +38,7 @@ export function ProfileOrderTableRow({
   const badges = [
     getOrderStatusPresentation(order.status),
     getShippingStatusPresentation(order.shippingStatus),
-    getPaymentStatusPresentation(order.paymentStatus),
+    getPaymentStatusPresentation(getShopperPaymentStatus(order)),
   ]
   const open = () => onOpen?.(order)
 

@@ -24,20 +24,24 @@ const mutateAsync = jest.fn()
 const orderOf = (
   method: PaymentMethod,
   paymentStatus = OrderPaymentStatus.FAILED,
+  chargeStatus = PaymentStatus.FAILED,
+  expiresAt: string | null = new Date(
+    Date.now() + 60 * 60 * 1000,
+  ).toISOString(),
 ): OrderDetail =>
   ({
     id: 'o-1',
     orderNumber: 'NB-000123',
     status: OrderStatus.PENDING,
     paymentStatus,
-    expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    expiresAt,
     payments: [
       {
         id: 'pay-1',
         orderId: 'o-1',
         type: PaymentType.CHARGE,
         method,
-        status: PaymentStatus.FAILED,
+        status: chargeStatus,
         amount: 20,
         currency: 'usd',
         transactionId: null,
@@ -136,15 +140,51 @@ describe('OrderRetryPayment', () => {
     )
   })
 
-  it('OrderRetryPayment renders nothing when the order cannot be retried', () => {
+  it('OrderRetryPayment redirects a PENDING PAYPAL order to PayPal with Complete payment', async () => {
+    const user = userEvent.setup()
+    mutateAsync.mockResolvedValue({
+      checkoutUrl: 'https://www.sandbox.paypal.com/pay?token=PAYPAL-ORDER-3',
+    })
     render(
       <OrderRetryPayment
-        order={orderOf(PaymentMethod.CARD, OrderPaymentStatus.PAID)}
+        order={orderOf(
+          PaymentMethod.PAYPAL,
+          OrderPaymentStatus.PENDING,
+          PaymentStatus.PENDING,
+        )}
       />,
     )
 
+    await user.click(screen.getByRole('button', { name: 'Complete payment' }))
+
+    expect(mutateAsync).toHaveBeenCalledWith('o-1')
+    expect(replace).toHaveBeenCalledWith(
+      'https://www.sandbox.paypal.com/pay?token=PAYPAL-ORDER-3',
+    )
     expect(
       screen.queryByRole('button', { name: 'Retry payment' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('OrderRetryPayment renders nothing when the order cannot be paid', () => {
+    const cases = [
+      orderOf(PaymentMethod.CARD, OrderPaymentStatus.PAID),
+      orderOf(
+        PaymentMethod.PAYPAL,
+        OrderPaymentStatus.PENDING,
+        PaymentStatus.PENDING,
+        null,
+      ),
+      orderOf(
+        PaymentMethod.COD,
+        OrderPaymentStatus.UNPAID,
+        PaymentStatus.PENDING,
+      ),
+    ]
+    for (const order of cases) {
+      const { unmount } = render(<OrderRetryPayment order={order} />)
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      unmount()
+    }
   })
 })

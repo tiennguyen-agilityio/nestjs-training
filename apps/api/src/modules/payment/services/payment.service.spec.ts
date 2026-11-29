@@ -250,16 +250,50 @@ describe('PaymentService', () => {
       expect(paymentRepository.save).not.toHaveBeenCalled();
     });
 
-    it('start rejects a closed session with NOT_PAYABLE', async () => {
-      withCharge(buildPayment({ checkoutSessionId: 'cs_test_1' }));
-      gateway.findCheckout.mockResolvedValue(
-        session({ open: false, endedUnpaid: true }),
-      );
+    it('start opens a new checkout on a PENDING payment whose checkout ended unpaid or is gone', async () => {
+      for (const found of [
+        session({ id: 'cs_old', open: false, endedUnpaid: true }),
+        null,
+      ]) {
+        vi.clearAllMocks();
+        payment = buildPayment({ checkoutSessionId: 'cs_old' });
+        withCharge(payment);
+        gateway.findCheckout.mockResolvedValue(found);
+        gateway.createCheckout.mockResolvedValue(session({ id: 'cs_new' }));
 
+        await service.start(USER_ID, ORDER_ID);
+
+        expect(gateway.createCheckout).toHaveBeenCalledTimes(1);
+        expect(gateway.createCheckout).toHaveBeenCalledWith(
+          expect.objectContaining({ replacesCheckoutId: 'cs_old' }),
+        );
+        expect(payment.checkoutSessionId).toBe('cs_new');
+        expect(payment.status).toBe(PaymentStatus.PENDING);
+      }
+    });
+
+    it('start rejects a PENDING payment whose closed checkout may hold money or that the gateway holds with NOT_PAYABLE', async () => {
+      withCharge(buildPayment({ checkoutSessionId: 'cs_old' }));
+      gateway.findCheckout.mockResolvedValue(
+        session({ id: 'cs_old', open: false, endedUnpaid: false }),
+      );
       expect(await errCodeOf(service.start(USER_ID, ORDER_ID))).toBe(
         ERROR_CODES.PAYMENT.NOT_PAYABLE,
       );
+
+      withCharge(
+        buildPayment({
+          checkoutSessionId: 'cs_old',
+          transactionId: 'CAPTURE-1',
+        }),
+      );
+      gateway.findCheckout.mockResolvedValue(null);
+      expect(await errCodeOf(service.start(USER_ID, ORDER_ID))).toBe(
+        ERROR_CODES.PAYMENT.NOT_PAYABLE,
+      );
+
       expect(gateway.createCheckout).not.toHaveBeenCalled();
+      expect(paymentRepository.save).not.toHaveBeenCalled();
     });
 
     it('start creates a session, saves its id and moves expires_at', async () => {

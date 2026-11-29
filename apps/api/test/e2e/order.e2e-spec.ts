@@ -58,6 +58,7 @@ interface RowBody {
   shippingStatus: string;
   paymentStatus: string;
   paymentMethod: string | null;
+  expiresAt: string | null;
   itemCount: number;
   totalAmount: number;
 }
@@ -642,6 +643,36 @@ describe('OrderController (e2e)', () => {
         paymentStatus: 'UNPAID',
         totalAmount: o2.totalAmount,
       });
+    });
+
+    it('GET /orders rows carry expiresAt: null for COD and the deadline for an online order', async () => {
+      const methodId = await createMethod();
+      const user = await createUser();
+      signIn(user.clerkId);
+      const cod = await placeOne(methodId);
+      const card = await placeOne(methodId);
+      await setCharge(card.id, 'CARD', 'PENDING');
+      await execute(
+        `update orders set expires_at = now() + interval '1 hour' where id = ?`,
+        [card.id],
+      );
+      const [stored] = await execute<{ expires_at: Date }[]>(
+        'select expires_at from orders where id = ?',
+        [card.id],
+      );
+
+      const rows = ((await list().expect(200)).body as ListBody).data;
+      const rowOf = (id: string) => rows.find((row) => row.id === id);
+
+      expect(rowOf(cod.id)?.expiresAt).toBeNull();
+      const cardDeadline = rowOf(card.id)?.expiresAt;
+      expect(typeof cardDeadline).toBe('string');
+      expect(
+        Math.abs(
+          new Date(cardDeadline as string).getTime() -
+            new Date(stored.expires_at).getTime(),
+        ),
+      ).toBeLessThan(1000);
     });
 
     it('GET /orders pages with meta', async () => {

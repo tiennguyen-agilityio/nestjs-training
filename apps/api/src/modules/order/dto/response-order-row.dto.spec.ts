@@ -25,7 +25,11 @@ const charge = (method: PaymentMethod, at: string): Payment =>
     createdAt: new Date(at),
   });
 
-const orderWith = (quantities: number[], payments: Payment[]): Order => {
+const orderWith = (
+  quantities: number[],
+  payments: Payment[],
+  expiresAt: Date | null = null,
+): Order => {
   const order = Object.assign(new Order(), {
     id: 'order-1',
     orderNumber: 'CH-261124-0001',
@@ -38,6 +42,7 @@ const orderWith = (quantities: number[], payments: Payment[]): Order => {
     status: OrderStatus.PENDING,
     shippingStatus: ShippingStatus.PENDING,
     totalAmount: '34.50',
+    expiresAt,
     createdAt,
   });
   order.items = new Collection<OrderItem>(
@@ -101,5 +106,16 @@ describe('ResponseOrderRowDto.fromEntity', () => {
     );
 
     expect(dto.paymentStatus).toBe(OrderPaymentStatus.UNPAID);
+  });
+
+  it('takes expiresAt from the order', () => {
+    const deadline = new Date('2026-11-25T08:00:00.000Z');
+
+    expect(
+      ResponseOrderRowDto.fromEntity(orderWith([1], [], deadline)).expiresAt,
+    ).toEqual(deadline);
+    expect(
+      ResponseOrderRowDto.fromEntity(orderWith([1], [], null)).expiresAt,
+    ).toBeNull();
   });
 });

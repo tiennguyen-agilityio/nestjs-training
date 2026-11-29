@@ -6,14 +6,21 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useStartPayment } from '@/hooks/usePayment'
 import type { OrderDetail } from '@/types/order'
-import { canRetryPayment, paymentErrorMessage } from '@/utils/order'
+import {
+  getPaymentAction,
+  paymentErrorMessage,
+  type PaymentAction,
+} from '@/utils/order'
 import { ServiceError } from '@/utils/query'
 
 export interface OrderRetryPaymentProps {
   order: OrderDetail
 }
 
-function RedirectRetry({ order }: OrderRetryPaymentProps) {
+function RedirectRetry({
+  order,
+  action,
+}: OrderRetryPaymentProps & { action: PaymentAction }) {
   const router = useRouter()
   const { mutateAsync: startPayment, isPending } = useStartPayment()
   const [isRedirecting, setIsRedirecting] = useState(false)
@@ -40,7 +47,7 @@ function RedirectRetry({ order }: OrderRetryPaymentProps) {
         disabled={isPending || isRedirecting}
         onClick={() => void handleRetry()}
       >
-        Retry payment
+        {action === 'complete' ? 'Complete payment' : 'Retry payment'}
       </Button>
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -51,8 +58,9 @@ function RedirectRetry({ order }: OrderRetryPaymentProps) {
   )
 }
 
-/** Order details' "Retry payment" for a FAILED card or PayPal payment; nothing otherwise. */
-const OrderRetryPayment = ({ order }: OrderRetryPaymentProps) =>
-  canRetryPayment(order) ? <RedirectRetry order={order} /> : null
+const OrderRetryPayment = ({ order }: OrderRetryPaymentProps) => {
+  const action = getPaymentAction(order)
+  return action ? <RedirectRetry order={order} action={action} /> : null
+}
 
 export default OrderRetryPayment

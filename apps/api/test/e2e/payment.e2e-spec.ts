@@ -358,6 +358,22 @@ describe('Payments (e2e)', () => {
       ).toBe(new Date(orderBefore.expires_at as Date).toISOString());
     });
 
+    it('a PENDING card payment whose session ended unpaid before the deadline gets a new session', async () => {
+      const user = await createUser();
+      const { orderId, paymentId } = await seedFailed(user.id, 'PENDING');
+      const before = await paymentRow(paymentId);
+      closedAs('expired');
+      signIn(user.clerkId);
+
+      await start(orderId).expect(200);
+
+      expect(create).toHaveBeenCalledTimes(1);
+      const row = await paymentRow(paymentId);
+      expect(row.checkout_session_id).toMatch(/^cs_test_e2e_/);
+      expect(row.checkout_session_id).not.toBe(before.checkout_session_id);
+      expect(row.status).toBe('PENDING');
+    });
+
     it('a FAILED card payment whose session is complete returns 409 and creates no session', async () => {
       const user = await createUser();
       const { orderId, paymentId } = await seedFailed(user.id);

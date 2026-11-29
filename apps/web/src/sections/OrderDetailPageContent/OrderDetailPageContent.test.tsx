@@ -314,6 +314,30 @@ describe('OrderDetailPageContent', () => {
     expect(row).toHaveTextContent(formatPrice(charge.amount))
   })
 
+  it("the shopper's Payment panel shows Unpaid for an unfinished online payment, the dashboard keeps Pending", () => {
+    const unfinished: OrderDetail = {
+      ...order,
+      paymentStatus: OrderPaymentStatus.PENDING,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      payments: [{ ...charge, method: PaymentMethod.PAYPAL }],
+    }
+    mockUseOrderDetail.mockReturnValue(state({ order: unfinished }))
+    const statusOf = () => {
+      const payment = section('Payment')
+      const index = within(payment)
+        .getAllByRole('term')
+        .findIndex((term) => term.textContent === 'Status')
+      return within(payment).getAllByRole('definition')[index]
+    }
+
+    const { unmount } = render(<OrderDetailPageContent />)
+    expect(statusOf()).toHaveTextContent('Unpaid')
+    unmount()
+
+    render(<OrderDetailPageContent variant="dashboard" />)
+    expect(statusOf()).toHaveTextContent('Pending')
+  })
+
   it('shows the recipient, phone, address and note', () => {
     render(<OrderDetailPageContent />)
 

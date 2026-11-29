@@ -43,6 +43,8 @@ import {
   getCancelOrderErrorMessage,
   getOrderStatusPresentation,
   getPaymentStatusPresentation,
+  getShopperPaymentStatus,
+  paymentFactsOf,
   getShippingStatusPresentation,
   hasUnrefundedOnlinePayment,
 } from '@/utils/order'
@@ -292,7 +294,11 @@ function PaymentPanel({
         payment.status === PaymentStatus.PAID),
   )
   const charge = newestChargeOf(order.payments)
-  const status = getPaymentStatusPresentation(order.paymentStatus)
+  const status = getPaymentStatusPresentation(
+    canRetry
+      ? getShopperPaymentStatus(paymentFactsOf(order))
+      : order.paymentStatus,
+  )
   const rows: [string, ReactNode][] = [
     ['Method', charge ? PAYMENT_METHOD_LABELS[charge.method] : '—'],
     [

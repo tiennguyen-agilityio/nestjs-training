@@ -36,6 +36,9 @@ export class ResponseOrderRowDto {
   @ApiProperty({ enum: PaymentMethod, nullable: true })
   paymentMethod!: PaymentMethod | null;
 
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  expiresAt!: Date | null;
+
   itemCount!: number;
   totalAmount!: number;
   createdAt!: Date;
@@ -59,6 +62,7 @@ export class ResponseOrderRowDto {
     dto.shippingStatus = order.shippingStatus;
     dto.paymentStatus = paymentStatusOf(payments);
     dto.paymentMethod = newestCharge?.method ?? null;
+    dto.expiresAt = order.expiresAt;
     dto.itemCount = order.items
       .getItems()
       .reduce((total, item) => total + item.quantity, 0);

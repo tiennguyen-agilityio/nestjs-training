@@ -123,6 +123,7 @@ export interface OrderSummary {
   shippingStatus: ShippingStatus
   paymentStatus: OrderPaymentStatus
   paymentMethod: ApiPaymentMethod | null
+  expiresAt?: string | null
   itemCount: number
   totalAmount: number
   createdAt: string

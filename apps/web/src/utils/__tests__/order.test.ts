@@ -16,7 +16,6 @@ import {
   tagItemErrorsWithLineRefs,
 } from '@/utils/order'
 import {
-  canRetryPayment,
   formatOrderCustomerName,
   formatOrderDateTime,
   getCancelOrderErrorMessage,
@@ -25,7 +24,10 @@ import {
   getOrderSuccessHeadingKind,
   getOrderSuccessPaymentView,
   getPayByCountdown,
+  getPaymentAction,
   getPaymentStatusPresentation,
+  getShopperPaymentStatus,
+  type OrderPaymentFacts,
   PAYMENT_ERR_CODES,
   paymentErrorMessage,
 } from '@/utils/order'
@@ -601,55 +603,158 @@ describe('getCancelOrderErrorMessage', () => {
   })
 })
 
-describe('canRetryPayment', () => {
-  const NOW = new Date('2026-11-25T10:00:00.000Z')
-  const failedOrder = (
-    method: PaymentMethod,
-    overrides: Partial<OrderDetail> = {},
-  ): OrderDetail =>
-    orderOf(OrderPaymentStatus.FAILED, {
-      payments: [charge(method, PaymentStatus.FAILED)],
-      expiresAt: '2026-11-25T22:00:00.000Z',
-      ...overrides,
-    })
+describe('getShopperPaymentStatus', () => {
+  const DEADLINE = '2026-11-25T22:00:00.000Z'
+  const factsOf = (
+    overrides: Partial<OrderPaymentFacts> = {},
+  ): OrderPaymentFacts => ({
+    status: OrderStatus.PENDING,
+    paymentStatus: OrderPaymentStatus.PENDING,
+    paymentMethod: PaymentMethod.CARD,
+    expiresAt: DEADLINE,
+    ...overrides,
+  })
 
-  it('canRetryPayment is true only for a FAILED online charge on a PENDING order before its deadline', () => {
-    expect(canRetryPayment(failedOrder(PaymentMethod.CARD), NOW)).toBe(true)
-    expect(canRetryPayment(failedOrder(PaymentMethod.PAYPAL), NOW)).toBe(true)
+  it('getShopperPaymentStatus is UNPAID only for an unfinished online payment', () => {
+    expect(getShopperPaymentStatus(factsOf())).toBe(OrderPaymentStatus.UNPAID)
     expect(
-      canRetryPayment(
-        failedOrder(PaymentMethod.PAYPAL, { expiresAt: null }),
-        NOW,
+      getShopperPaymentStatus(factsOf({ paymentMethod: PaymentMethod.PAYPAL })),
+    ).toBe(OrderPaymentStatus.UNPAID)
+    expect(
+      getShopperPaymentStatus(
+        factsOf({ paymentStatus: OrderPaymentStatus.UNPAID }),
       ),
-    ).toBe(true)
+    ).toBe(OrderPaymentStatus.UNPAID)
+    expect(
+      getShopperPaymentStatus(
+        factsOf({ expiresAt: '2026-11-25T09:59:59.000Z' }),
+      ),
+    ).toBe(OrderPaymentStatus.UNPAID)
 
+    expect(getShopperPaymentStatus(factsOf({ expiresAt: null }))).toBe(
+      OrderPaymentStatus.PENDING,
+    )
+    expect(getShopperPaymentStatus(factsOf({ expiresAt: undefined }))).toBe(
+      OrderPaymentStatus.PENDING,
+    )
+    expect(
+      getShopperPaymentStatus(factsOf({ paymentMethod: PaymentMethod.COD })),
+    ).toBe(OrderPaymentStatus.PENDING)
+    expect(getShopperPaymentStatus(factsOf({ paymentMethod: null }))).toBe(
+      OrderPaymentStatus.PENDING,
+    )
+    expect(
+      getShopperPaymentStatus(factsOf({ status: OrderStatus.CANCELLED })),
+    ).toBe(OrderPaymentStatus.PENDING)
     for (const paymentStatus of [
       OrderPaymentStatus.PAID,
-      OrderPaymentStatus.PENDING,
-      OrderPaymentStatus.UNPAID,
+      OrderPaymentStatus.FAILED,
     ]) {
-      expect(
-        canRetryPayment(
-          failedOrder(PaymentMethod.CARD, { paymentStatus }),
-          NOW,
-        ),
-      ).toBe(false)
+      expect(getShopperPaymentStatus(factsOf({ paymentStatus }))).toBe(
+        paymentStatus,
+      )
     }
+  })
+})
+
+describe('getPaymentAction', () => {
+  const NOW = new Date('2026-11-25T10:00:00.000Z')
+  const DEADLINE = '2026-11-25T22:00:00.000Z'
+  const PAST = '2026-11-25T09:59:59.000Z'
+  const onlineOrder = (
+    method: PaymentMethod,
+    chargeStatus: PaymentStatus,
+    paymentStatus: OrderPaymentStatus,
+    overrides: Partial<OrderDetail> = {},
+  ): OrderDetail =>
+    orderOf(paymentStatus, {
+      payments: [charge(method, chargeStatus)],
+      expiresAt: DEADLINE,
+      ...overrides,
+    })
+  const pending = (
+    method: PaymentMethod,
+    overrides: Partial<OrderDetail> = {},
+  ) =>
+    onlineOrder(
+      method,
+      PaymentStatus.PENDING,
+      OrderPaymentStatus.PENDING,
+      overrides,
+    )
+  const failed = (
+    method: PaymentMethod,
+    overrides: Partial<OrderDetail> = {},
+  ) =>
+    onlineOrder(
+      method,
+      PaymentStatus.FAILED,
+      OrderPaymentStatus.FAILED,
+      overrides,
+    )
+
+  it('getPaymentAction is complete for an unfinished online payment before its deadline', () => {
+    expect(getPaymentAction(pending(PaymentMethod.CARD), NOW)).toBe('complete')
+    expect(getPaymentAction(pending(PaymentMethod.PAYPAL), NOW)).toBe(
+      'complete',
+    )
     expect(
-      canRetryPayment(
-        failedOrder(PaymentMethod.CARD, { status: OrderStatus.CANCELLED }),
+      getPaymentAction(
+        onlineOrder(
+          PaymentMethod.PAYPAL,
+          PaymentStatus.PENDING,
+          OrderPaymentStatus.UNPAID,
+        ),
         NOW,
       ),
-    ).toBe(false)
-    expect(canRetryPayment(failedOrder(PaymentMethod.COD), NOW)).toBe(false)
+    ).toBe('complete')
+  })
+
+  it('getPaymentAction is retry for a FAILED charge and null for PAID, cancelled, expired, COD and held orders', () => {
+    expect(getPaymentAction(failed(PaymentMethod.CARD), NOW)).toBe('retry')
+    expect(getPaymentAction(failed(PaymentMethod.PAYPAL), NOW)).toBe('retry')
     expect(
-      canRetryPayment(
-        failedOrder(PaymentMethod.CARD, {
-          expiresAt: '2026-11-25T09:59:59.000Z',
+      getPaymentAction(failed(PaymentMethod.PAYPAL, { expiresAt: null }), NOW),
+    ).toBe('retry')
+
+    expect(
+      getPaymentAction(
+        onlineOrder(
+          PaymentMethod.CARD,
+          PaymentStatus.PAID,
+          OrderPaymentStatus.PAID,
+        ),
+        NOW,
+      ),
+    ).toBeNull()
+    expect(
+      getPaymentAction(
+        failed(PaymentMethod.CARD, { status: OrderStatus.CANCELLED }),
+        NOW,
+      ),
+    ).toBeNull()
+    expect(
+      getPaymentAction(pending(PaymentMethod.CARD, { expiresAt: PAST }), NOW),
+    ).toBeNull()
+    expect(
+      getPaymentAction(failed(PaymentMethod.CARD, { expiresAt: PAST }), NOW),
+    ).toBeNull()
+    expect(getPaymentAction(pending(PaymentMethod.COD), NOW)).toBeNull()
+    expect(getPaymentAction(failed(PaymentMethod.COD), NOW)).toBeNull()
+    expect(
+      getPaymentAction(
+        pending(PaymentMethod.PAYPAL, {
+          expiresAt: null,
+          payments: [
+            {
+              ...charge(PaymentMethod.PAYPAL, PaymentStatus.PENDING),
+              transactionId: 'CAPTURE-1',
+            },
+          ],
         }),
         NOW,
       ),
-    ).toBe(false)
+    ).toBeNull()
   })
 })
 
