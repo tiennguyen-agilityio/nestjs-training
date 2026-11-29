@@ -51,6 +51,7 @@ export class ResponseOrderDetailDto extends ResponseOrderDto {
       firstName: order.user.firstName,
       lastName: order.user.lastName,
       email: order.user.email,
+      avatarUrl: order.user.avatarUrl,
     };
     if (admin) {
       dto.allowedStatuses = admin.statuses;

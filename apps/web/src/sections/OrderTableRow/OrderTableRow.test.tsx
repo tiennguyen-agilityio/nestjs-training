@@ -13,6 +13,12 @@ import type { OrderSummary } from '@/types/order'
 
 import { OrderTableRow } from './index'
 
+jest.mock('@/components/Avatar', () => ({
+  Avatar: ({ src, name, alt }: { src: string; name: string; alt: string }) => (
+    <span role="img" aria-label={alt} data-src={src} data-initials={name} />
+  ),
+}))
+
 function makeOrder(overrides: Partial<OrderSummary> = {}): OrderSummary {
   return {
     id: 'ord-1',
@@ -22,6 +28,7 @@ function makeOrder(overrides: Partial<OrderSummary> = {}): OrderSummary {
       firstName: 'Elena',
       lastName: 'Vance',
       email: 'elena@example.com',
+      avatarUrl: null,
     },
     status: OrderStatus.PENDING,
     shippingStatus: ShippingStatus.SHIPPING,
@@ -154,6 +161,34 @@ describe('OrderTableRow', () => {
     expect(
       screen.getByRole('button', { name: 'Change order status for #SB-9281' }),
     ).toBeDisabled()
+  })
+
+  it("shows the customer's avatar, with initials as its fallback", () => {
+    const order = makeOrder({
+      customer: {
+        firstName: 'Elena',
+        lastName: 'Vance',
+        email: 'elena@example.com',
+        avatarUrl: 'https://img.clerk.com/elena.png',
+      },
+    })
+
+    render(
+      <table>
+        <tbody>
+          <tr>
+            <OrderTableRow order={order} />
+          </tr>
+        </tbody>
+      </table>,
+    )
+
+    const avatar = screen.getByRole('img', { name: 'Elena Vance' })
+    expect(avatar).toHaveAttribute(
+      'data-src',
+      'https://img.clerk.com/elena.png',
+    )
+    expect(avatar).toHaveAttribute('data-initials', 'EV')
   })
 
   it('sets title on truncated order id display', () => {

@@ -139,4 +139,24 @@ describe('Table', () => {
       'max-md:flex',
     )
   })
+
+  it('stacks by the width of its container when stackedBy is container', () => {
+    const { container } = render(
+      <Table<Row>
+        columns={columns}
+        data={[{ id: '1', label: 'First' }]}
+        getRowKey={(row) => row.id}
+        isStackedOnMobile
+        stackedBy="container"
+        renderRow={(row) => <td data-label="Label">{row.label}</td>}
+      />,
+    )
+
+    expect(container.firstChild).toHaveClass('@container')
+    expect(container.querySelector('table')).toHaveClass('@max-5xl:block')
+    expect(container.querySelector('thead')).toHaveClass('@max-5xl:hidden')
+    expect(container.querySelector('thead')).not.toHaveClass('max-md:hidden')
+    expect(container.querySelector('tbody tr')).toHaveClass('@max-5xl:flex')
+    expect(container.querySelector('tbody tr')).not.toHaveClass('max-md:flex')
+  })
 })

@@ -67,7 +67,12 @@ describe('OrdersPageContent', () => {
     id: 'order-1',
     userId: 'user-1',
     orderNumber: 'OD-1001',
-    customer: { firstName: 'John', lastName: 'Doe', email: 'john@example.com' },
+    customer: {
+      firstName: 'John',
+      lastName: 'Doe',
+      email: 'john@example.com',
+      avatarUrl: null,
+    },
     status: OrderStatus.PENDING,
     shippingStatus: ShippingStatus.SHIPPING,
     paymentStatus: OrderPaymentStatus.UNPAID,
@@ -107,6 +112,35 @@ describe('OrdersPageContent', () => {
     ).toHaveAttribute('href', dashboardOrderPath('OD-1001'))
   })
 
+  it('labels the filters short enough to share one row on a tablet', () => {
+    render(<OrdersPageContent />)
+
+    expect(
+      screen.getByRole('combobox', { name: 'Status filter' }),
+    ).toHaveDisplayValue('All statuses')
+    expect(
+      screen.getByRole('combobox', { name: 'Shipping status filter' }),
+    ).toHaveDisplayValue('All shipping')
+    expect(
+      screen.getByRole('combobox', { name: 'Payment status filter' }),
+    ).toHaveDisplayValue('All payments')
+  })
+
+  it('stacks each row as a labelled card when the list is narrow', () => {
+    render(<OrdersPageContent />)
+
+    expect(screen.getByRole('table')).toHaveClass('@max-5xl:block')
+    const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell')
+    expect(cells.map((cell) => cell.getAttribute('data-label'))).toEqual([
+      null,
+      'Customer',
+      'Status',
+      'Shipping status',
+      'Total',
+      'Actions',
+    ])
+  })
+
   it('OrdersPageContent lists number with its date, customer, total, status and shipping status', () => {
     render(<OrdersPageContent />)
 
@@ -133,10 +167,7 @@ describe('OrdersPageContent', () => {
     expect(row.getByRole('cell', { name: 'Shipping' })).toBeInTheDocument()
     expect(
       screen.getByRole('searchbox', { name: 'Search orders' }),
-    ).toHaveAttribute(
-      'placeholder',
-      'Search by order number, customer or email',
-    )
+    ).toHaveAttribute('placeholder', 'Search all orders')
   })
 
   it('OrdersPageContent writes shippingStatus to the URL', async () => {

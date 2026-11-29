@@ -119,7 +119,12 @@ const summary: OrderSummary = {
   id: 'order-1',
   orderNumber: 'CH-261124-0001',
   userId: 'user-1',
-  customer: { firstName: 'Lan', lastName: 'Nguyen', email: 'lan@example.com' },
+  customer: {
+    firstName: 'Lan',
+    lastName: 'Nguyen',
+    email: 'lan@example.com',
+    avatarUrl: null,
+  },
   status: OrderStatus.PENDING,
   shippingStatus: ShippingStatus.PENDING,
   paymentStatus: OrderPaymentStatus.UNPAID,

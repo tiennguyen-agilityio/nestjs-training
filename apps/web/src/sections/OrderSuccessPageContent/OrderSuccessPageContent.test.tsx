@@ -120,6 +120,7 @@ const cardOrder = (paymentStatus: OrderPaymentStatus): OrderDetail => ({
     firstName: 'Ada',
     lastName: 'Lovelace',
     email: 'ada@example.com',
+    avatarUrl: null,
   },
   paymentStatus,
   payments: [

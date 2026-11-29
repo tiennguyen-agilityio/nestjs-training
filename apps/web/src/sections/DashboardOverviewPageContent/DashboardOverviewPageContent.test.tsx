@@ -45,7 +45,12 @@ const order = (n: number, overrides: Partial<OrderSummary> = {}) => ({
   id: `o-${n}`,
   orderNumber: `ORD-${n}`,
   userId: 'u-1',
-  customer: { firstName: 'Ana', lastName: 'Lee', email: 'ana@x.test' },
+  customer: {
+    firstName: 'Ana',
+    lastName: 'Lee',
+    email: 'ana@x.test',
+    avatarUrl: null,
+  },
   status: OrderStatus.PENDING,
   shippingStatus: ShippingStatus.PENDING,
   paymentStatus: OrderPaymentStatus.UNPAID,

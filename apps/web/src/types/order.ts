@@ -111,6 +111,7 @@ export interface OrderCustomer {
   firstName: string
   lastName: string
   email: string
+  avatarUrl: string | null
 }
 
 /** One row of `GET /orders` (OROW of the API design). */

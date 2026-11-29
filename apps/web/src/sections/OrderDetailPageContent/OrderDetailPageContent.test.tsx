@@ -128,6 +128,7 @@ const order: OrderDetail = {
     firstName: 'Lan',
     lastName: 'Nguyen',
     email: 'lan@example.com',
+    avatarUrl: null,
   },
   createdAt: '2026-11-17T09:00:00.000Z',
   updatedAt: '2026-11-17T09:00:00.000Z',
