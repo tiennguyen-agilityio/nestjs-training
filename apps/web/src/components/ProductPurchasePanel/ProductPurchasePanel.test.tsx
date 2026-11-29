@@ -264,19 +264,49 @@ describe('ProductPurchasePanel', () => {
     expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 
-  it('signed in: ignores the cart lines and keeps the stock as the limit', async () => {
+  it('signed in at the stock limit: disables Add to Cart and explains why', async () => {
     const user = userEvent.setup()
-    addItem.mockResolvedValue({ ok: true })
-    mockCart([cartLine(1)], { isServerCart: true })
-    render(<ProductPurchasePanel product={product(1)} />)
+    mockCart([cartLine(2)], { isServerCart: true })
+    render(<ProductPurchasePanel product={product(2)} />)
 
     const addButton = screen.getByRole('button', { name: 'Add to Cart' })
-    expect(addButton).toBeEnabled()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(addButton).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Increase quantity' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent(
+      NOTICE_MESSAGES.CART_HOLDS_ALL_STOCK,
+    )
 
     await user.click(addButton)
-    expect(addItem).toHaveBeenCalledWith(
-      expect.objectContaining({ quantity: 1 }),
-    )
+    expect(addItem).not.toHaveBeenCalled()
+  })
+
+  it('signed in: has no 99 line cap, the stock is the limit', () => {
+    mockCart([cartLine(99)], { isServerCart: true })
+    render(<ProductPurchasePanel product={product(150)} />)
+
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('signed in: the quantity picker stops at what is left', async () => {
+    const user = userEvent.setup()
+    mockCart([cartLine(1)], { isServerCart: true })
+    render(<ProductPurchasePanel product={product(3)} />)
+
+    await user.click(screen.getByRole('button', { name: 'Increase quantity' }))
+    expect(
+      screen.getByRole('button', { name: 'Increase quantity' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeEnabled()
+  })
+
+  it('signed in: disables Add to Cart while the server cart loads', () => {
+    mockCart([], { isServerCart: true, isLoading: true })
+    render(<ProductPurchasePanel product={product(5)} />)
+
+    expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeDisabled()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
   })
 })

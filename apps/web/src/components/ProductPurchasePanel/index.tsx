@@ -38,10 +38,14 @@ export function ProductPurchasePanel({
   const stock = getPrimaryVariantQuantity(product)
   const variantId = product.variants[0]?.id ?? ''
   const isOutOfStock = isProductOutOfStock(product)
-  // Signed in, the API checks the stock; a guest's cart is checked here.
-  const room = isServerCart ? stock : cartRoomFor(items, variantId, stock)
+  // The cart (browser or server) limits the add; signed in, the API checks it again.
+  // Only the browser cart caps a line at 99.
+  const lineCap = isServerCart
+    ? Number.POSITIVE_INFINITY
+    : CART_LINE_MAX_QUANTITY
+  const room = cartRoomFor(items, variantId, stock, lineCap)
   const isAtCartLimit = !isOutOfStock && room === 0
-  const isCartLoading = !isServerCart && isLoading
+  const isCartLoading = isLoading
   const isBlocked = isOutOfStock || isAtCartLimit || isCartLoading
   const maxSelectable = Math.max(room, 1)
   const [selected, setQuantity] = useState(1)
@@ -128,7 +132,7 @@ export function ProductPurchasePanel({
 
       {isAtCartLimit && (
         <p role="status" className="text-sm text-on-surface-variant">
-          {stock > CART_LINE_MAX_QUANTITY
+          {stock > lineCap
             ? NOTICE_MESSAGES.CART_LINE_LIMIT(CART_LINE_MAX_QUANTITY)
             : NOTICE_MESSAGES.CART_HOLDS_ALL_STOCK}
         </p>

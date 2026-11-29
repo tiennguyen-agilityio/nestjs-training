@@ -77,6 +77,12 @@ describe('cartRoomFor', () => {
     expect(cartRoomFor([], 'v1', 150)).toBe(CART_LINE_MAX_QUANTITY)
   })
 
+  it('takes another cap when one is given', () => {
+    expect(cartRoomFor(cartWith(99), 'v1', 150, Number.POSITIVE_INFINITY)).toBe(
+      51,
+    )
+  })
+
   it('matches no line for an empty variant id', () => {
     expect(cartRoomFor(cartWith(2), '', 5)).toBe(5)
   })

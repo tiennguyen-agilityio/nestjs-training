@@ -28,16 +28,17 @@ export const clampQuantity = (
   return Math.max(1, Math.min(Math.trunc(quantity), safeMax))
 }
 
-/** How many more units of a variant the cart can take: its stock (at most a line's cap) less what the cart holds. */
+/** How many more units of a variant the cart can take: its stock (at most `cap`) less what the cart holds. */
 export const cartRoomFor = (
   items: CartItem[],
   variantId: string,
   stock: number,
+  cap = CART_LINE_MAX_QUANTITY,
 ): number => {
   const inCart =
     items.find((item) => variantId !== '' && item.variantId === variantId)
       ?.quantity ?? 0
-  return Math.max(Math.min(stock, CART_LINE_MAX_QUANTITY) - inCart, 0)
+  return Math.max(Math.min(stock, cap) - inCart, 0)
 }
 
 /** A line the API flagged (server cart only); browser lines are never flagged. */
