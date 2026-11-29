@@ -267,7 +267,7 @@ const OrderSuccessSummary = ({
 
           <section className="rounded-2xl bg-surface-container-low p-6">
             <h3 className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
-              Est. Delivery
+              Order Date
             </h3>
             <div className="mt-2 flex items-start justify-between align-center gap-4 ml-4">
               <div className="text-on-surface text-center">

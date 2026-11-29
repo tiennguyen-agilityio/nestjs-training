@@ -541,6 +541,50 @@ describe('OrderSuccessPageContent', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('labels the order date card Order Date, never Est. Delivery', () => {
+    withSnapshot(order)
+
+    render(<OrderSuccessPageContent />)
+
+    const heading = screen.getByRole('heading', {
+      level: 3,
+      name: 'Order Date',
+    })
+    // The page formats in the local time zone, so the expected date does too.
+    const createdAt = new Date(order.createdAt)
+    const month = new Intl.DateTimeFormat('en-US', { month: 'short' }).format(
+      createdAt,
+    )
+    const day = new Intl.DateTimeFormat('en-US', { day: '2-digit' }).format(
+      createdAt,
+    )
+    expect(heading.closest('section')).toHaveTextContent(`${month}${day}`)
+    expect(
+      screen.queryByRole('heading', { name: /est\. delivery/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('a cancelled unpaid card order shows no delivery estimate', () => {
+    withParams('orderId=o-1')
+    mockUseOrderDetail.mockReturnValue(
+      detailState({
+        order: {
+          ...cardOrder(OrderPaymentStatus.UNPAID),
+          status: OrderStatus.CANCELLED,
+        },
+      }),
+    )
+
+    render(<OrderSuccessPageContent />)
+
+    expect(
+      screen.getByRole('heading', { level: 3, name: 'Order Date' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { name: /est\. delivery/i }),
+    ).not.toBeInTheDocument()
+  })
+
   it('renders the Payment card before Delivery Address', () => {
     withParams('orderId=o-1')
     mockUseOrderDetail.mockReturnValue(
