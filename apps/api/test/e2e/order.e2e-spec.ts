@@ -1299,17 +1299,21 @@ describe('OrderController (e2e)', () => {
       expect((await variantRow(variantId)).reserved_quantity).toBe(2);
     });
 
-    it('refuses COMPLETED before DELIVERED, then allows it (AC3)', async () => {
+    it('PATCH /orders/:id/status COMPLETED on a CONFIRMED and DELIVERED order returns 409 and saves nothing (AC2)', async () => {
       const { order } = await customerOrder();
-      await setRow(order.id, 'CONFIRMED', 'SHIPPING');
+      await setRow(order.id, 'CONFIRMED', 'DELIVERED');
       signIn((await createAdmin()).clerkId);
 
-      refused(await setStatus(order.id, 'COMPLETED').expect(409), 'status');
-      expect((await orderRow(order.id)).status).toBe('CONFIRMED');
+      const response = await setStatus(order.id, 'COMPLETED').expect(409);
 
-      await setRow(order.id, 'CONFIRMED', 'DELIVERED');
-      await setStatus(order.id, 'COMPLETED').expect(200);
-      expect((await orderRow(order.id)).status).toBe('COMPLETED');
+      refused(response, 'status');
+      expect((response.body as ErrorBody).errors[0].message).toBe(
+        'Cannot move order from CONFIRMED to COMPLETED',
+      );
+      expect(await orderRow(order.id)).toEqual({
+        status: 'CONFIRMED',
+        shipping_status: 'DELIVERED',
+      });
     });
 
     it('refuses CONFIRMED on an unpaid card order (AC6)', async () => {
@@ -1366,7 +1370,7 @@ describe('OrderController (e2e)', () => {
       expect(owner.data).not.toHaveProperty('allowedShippingStatuses');
     });
 
-    it('DELIVERED sells the stock and marks the COD charge PAID (AC4)', async () => {
+    it('DELIVERED sells the stock, marks the COD charge PAID and completes the order (AC1)', async () => {
       const { order, variantId } = await customerOrder(2);
       await setRow(order.id, 'CONFIRMED', 'SHIPPING');
       signIn((await createAdmin()).clerkId);
@@ -1386,6 +1390,38 @@ describe('OrderController (e2e)', () => {
       ).toEqual([{ quantity: 2 }]);
       expect(await chargeStatus(order.id)).toBe('PAID');
       expect(orderOf(response).paymentStatus).toBe('PAID');
+      expect(orderOf(response).status).toBe('COMPLETED');
+      expect(await orderRow(order.id)).toEqual({
+        status: 'COMPLETED',
+        shipping_status: 'DELIVERED',
+      });
+
+      const detail = (
+        await request(app.getHttpServer())
+          .get(`${ORDERS}/${encodeURIComponent(order.id)}`)
+          .expect(200)
+      ).body as { data: Record<string, unknown> };
+      expect(detail.data.allowedStatuses).toEqual([]);
+      expect(detail.data.allowedShippingStatuses).toEqual([]);
+    });
+
+    it('DELIVERED completes a paid card order (AC1)', async () => {
+      const { order, variantId } = await customerOrder(2);
+      await execute(
+        `update payments set method = 'CARD', status = 'PAID', checkout_session_id = ?, transaction_id = ? where order_id = ? and type = 'CHARGE'`,
+        [`cs_${randomUUID()}`, `pi_${randomUUID()}`, order.id],
+      );
+      await setRow(order.id, 'CONFIRMED', 'SHIPPING');
+      signIn((await createAdmin()).clerkId);
+
+      const response = await setShipping(order.id, 'DELIVERED').expect(200);
+
+      expect(orderOf(response).status).toBe('COMPLETED');
+      expect(await variantRow(variantId)).toEqual({
+        stock_quantity: 3,
+        reserved_quantity: 0,
+      });
+      expect(await chargeStatus(order.id)).toBe('PAID');
     });
 
     it('RETURNED releases the stock and cancels the order (AC5)', async () => {

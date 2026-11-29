@@ -63,8 +63,6 @@ export const ERROR_MESSAGES = {
     SHIPPING_STATUS_NOT_ALLOWED: (from: string, to: string) =>
       `Cannot move shipping from ${from} to ${to}`,
     NOT_CONFIRMABLE_UNPAID: 'Order cannot be confirmed: it is not paid',
-    NOT_COMPLETABLE_UNDELIVERED:
-      'Order cannot be completed: it is not delivered',
     SHIPPING_NEEDS_CONFIRMED:
       'Shipping cannot start: the order is not confirmed',
     SHIPPING_REFUNDED: 'Shipping cannot change: the order has a refund',
@@ -224,7 +222,6 @@ export const ERROR_DESCRIPTIONS = {
       'The order has shipped. Contact the shop to return it.',
     NOT_CONFIRMABLE_UNPAID:
       'An online order is confirmed by its payment. Wait for the payment.',
-    NOT_COMPLETABLE_UNDELIVERED: 'Set the shipping status to Delivered first.',
     SHIPPING_NEEDS_CONFIRMED: 'Confirm the order first.',
     SHIPPING_REFUNDED:
       'An order with a refund does not ship. Its shipping status stays as it is.',

@@ -1132,15 +1132,16 @@ describe('OrderService', () => {
       );
     });
 
-    it('updateStatus refuses COMPLETED before DELIVERED', async () => {
-      const order = orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING);
+    it('updateStatus refuses COMPLETED on a CONFIRMED and DELIVERED order with STATUS_NOT_ALLOWED and saves nothing (AC2)', async () => {
+      const order = orderWith(OrderStatus.CONFIRMED, ShippingStatus.DELIVERED);
       orderRepository.lockForStatusChange.mockResolvedValue(order);
 
       await refusalOf(
         service.updateStatus(ORDER_ID, OrderStatus.COMPLETED, ADMIN_ID),
         'status',
-        ERROR_MESSAGES.ORDER.NOT_COMPLETABLE_UNDELIVERED,
+        ERROR_MESSAGES.ORDER.STATUS_NOT_ALLOWED('CONFIRMED', 'COMPLETED'),
       );
+      expect(order.status).toBe(OrderStatus.CONFIRMED);
     });
 
     it('updateStatus still refuses a move outside the table with STATUS_NOT_ALLOWED', async () => {
@@ -1531,7 +1532,7 @@ describe('OrderService', () => {
       expect(order.shippingStatus).toBe(ShippingStatus.DELIVERED);
     });
 
-    it('updateShippingStatus DELIVERED sells each item and marks the COD charge PAID', async () => {
+    it('updateShippingStatus DELIVERED sells each item, marks the COD charge PAID and completes the order (AC1)', async () => {
       const cod = charge();
       const order = orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING, [
         cod,
@@ -1559,6 +1560,7 @@ describe('OrderService', () => {
         ADMIN_ID,
       );
       expect(order.shippingStatus).toBe(ShippingStatus.DELIVERED);
+      expect(order.status).toBe(OrderStatus.COMPLETED);
       expect(cod.status).toBe(PaymentStatus.PAID);
       expect((cod as { completedAt?: Date }).completedAt).toBeInstanceOf(Date);
       expect(orderRepository.saveDelivered).toHaveBeenCalledWith(
@@ -1569,9 +1571,8 @@ describe('OrderService', () => {
     });
 
     it('updateShippingStatus DELIVERED throws and saves nothing when a sale fails', async () => {
-      orderRepository.lockForStatusChange.mockResolvedValue(
-        orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING),
-      );
+      const order = orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING);
+      orderRepository.lockForStatusChange.mockResolvedValue(order);
       productVariantService.sell.mockResolvedValueOnce(false);
 
       const error = await errorOf(
@@ -1585,18 +1586,20 @@ describe('OrderService', () => {
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(DomainException);
       expect(orderRepository.saveDelivered).not.toHaveBeenCalled();
+      expect(order.status).toBe(OrderStatus.CONFIRMED);
     });
 
-    it('updateShippingStatus DELIVERED leaves an online charge as it is', async () => {
+    it('updateShippingStatus DELIVERED completes an online order and leaves its charge as it is (AC1)', async () => {
       const paid = charge(
         PaymentStatus.PAID,
         'cs_1',
         PaymentMethod.CARD,
         'pi_1',
       );
-      orderRepository.lockForStatusChange.mockResolvedValue(
-        orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING, [paid]),
-      );
+      const order = orderWith(OrderStatus.CONFIRMED, ShippingStatus.SHIPPING, [
+        paid,
+      ]);
+      orderRepository.lockForStatusChange.mockResolvedValue(order);
 
       await service.updateShippingStatus(
         ORDER_ID,
@@ -1606,6 +1609,7 @@ describe('OrderService', () => {
 
       expect(paid.status).toBe(PaymentStatus.PAID);
       expect((paid as { completedAt?: Date }).completedAt).toBeUndefined();
+      expect(order.status).toBe(OrderStatus.COMPLETED);
       expect(orderRepository.saveDelivered).toHaveBeenCalledTimes(1);
     });
 

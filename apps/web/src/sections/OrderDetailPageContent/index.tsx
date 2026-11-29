@@ -157,14 +157,7 @@ function Steps<T extends string>({
 
 function ItemsPanel({ order }: { order: OrderDetail }) {
   return (
-    <Panel
-      title="Items"
-      aside={
-        <span className="text-xs text-on-surface-variant">
-          Names and prices copied when the order was placed
-        </span>
-      }
-    >
+    <Panel title="Items">
       <ul className="flex flex-col gap-4">
         {order.items.map((item) => {
           const salePrice = item.unitPrice - item.discountAmount

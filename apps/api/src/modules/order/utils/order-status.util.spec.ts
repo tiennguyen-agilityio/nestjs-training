@@ -106,20 +106,23 @@ describe('orderMoveBlockOf', () => {
     ).toBeNull();
   });
 
-  it('orderMoveBlockOf blocks COMPLETED until DELIVERED', () => {
-    const confirmed = { status: OrderStatus.CONFIRMED };
+  it('orderMoveBlockOf refuses COMPLETED as notAMove in every shipping status (AC2)', () => {
+    for (const shippingStatus of Object.values(ShippingStatus)) {
+      expect(
+        orderMoveBlockOf(
+          factsOf({ status: OrderStatus.CONFIRMED, shippingStatus }),
+          OrderStatus.COMPLETED,
+        ),
+      ).toBe('notAMove');
+    }
     expect(
-      orderMoveBlockOf(
-        factsOf({ ...confirmed, shippingStatus: ShippingStatus.SHIPPING }),
-        OrderStatus.COMPLETED,
+      allowedStatusesOf(
+        factsOf({
+          status: OrderStatus.CONFIRMED,
+          shippingStatus: ShippingStatus.DELIVERED,
+        }),
       ),
-    ).toBe('notDelivered');
-    expect(
-      orderMoveBlockOf(
-        factsOf({ ...confirmed, shippingStatus: ShippingStatus.DELIVERED }),
-        OrderStatus.COMPLETED,
-      ),
-    ).toBeNull();
+    ).toEqual([]);
   });
 });
 
