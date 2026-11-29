@@ -202,12 +202,23 @@ describe('OrderRepository search (e2e)', () => {
     signIn(null);
   });
 
-  it('unaccent extension is installed', async () => {
-    const rows = await execute<unknown[]>(
-      "select 1 from pg_extension where extname = 'unaccent'",
-    );
+  it('findAll and findMine search without the unaccent extension', async () => {
+    const tok = token();
+    const customer = await createUser('Ext', `Less${tok}`);
+    const placed = await place(customer);
 
-    expect(rows).toHaveLength(1);
+    await execute('drop extension if exists unaccent');
+    try {
+      expect(numbersOf(await findAll({ search: `less${tok}` }))).toEqual([
+        placed.orderNumber,
+      ]);
+      const mine = await RequestContext.create(orm.em, () =>
+        orders.findMine(customer.id, PAGE, filters({ search: `less${tok}` })),
+      );
+      expect(numbersOf(mine)).toEqual([placed.orderNumber]);
+    } finally {
+      await execute('create extension if not exists unaccent');
+    }
   });
 
   it('findAll matches the order number', async () => {
@@ -248,20 +259,22 @@ describe('OrderRepository search (e2e)', () => {
     ]);
   });
 
-  it('findAll ignores accents', async () => {
+  it('findAll matches accented words case-insensitively, not unaccented ones', async () => {
     const tok = token();
     const accented = await createUser('Lan', `Nguyễn${tok}`);
     const byLastName = await place(accented);
     const plain = await createUser('Plain', `Buyer${tok}`);
     const byRecipient = await place(plain, `Đức Anh${tok}`);
 
-    const lastName = await findAll({ search: `nguyen${tok}` });
+    const lastName = await findAll({ search: `NGUYỄN${tok}` });
     expect(numbersOf(lastName)).toEqual([byLastName.orderNumber]);
     expect(lastName.meta.totalCount).toBe(1);
 
-    const recipient = await findAll({ search: `duc anh${tok}` });
-    expect(numbersOf(recipient)).toEqual([byRecipient.orderNumber]);
-    expect(recipient.meta.totalCount).toBe(1);
+    expect(numbersOf(await findAll({ search: `đức anh${tok}` }))).toEqual([
+      byRecipient.orderNumber,
+    ]);
+    expect(numbersOf(await findAll({ search: `nguyen${tok}` }))).toEqual([]);
+    expect(numbersOf(await findAll({ search: `duc anh${tok}` }))).toEqual([]);
   });
 
   it('findAll treats LIKE characters literally and a blank search as none', async () => {

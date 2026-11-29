@@ -126,7 +126,7 @@ export class OrderController {
   @ApiOperation({
     summary: "List the signed-in user's orders, or every order for an admin",
     description:
-      'Without `all`, every role sees only its own orders. `all=true` lists every order for an active admin (403 for anyone else). `search` matches every word, accents ignored, against the order number, recipient and customer name or email. Newest first by default.',
+      'Without `all`, every role sees only its own orders. `all=true` lists every order for an active admin (403 for anyone else). `search` matches every word, case-insensitive, against the order number, recipient and customer name or email. Newest first by default.',
   })
   @ApiPaginatedResponse(ResponseOrderRowDto)
   @ApiErrorResponse(
