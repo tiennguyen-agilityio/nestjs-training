@@ -541,17 +541,53 @@ const RETRYABLE_METHODS = new Set<PaymentMethod | null>([
   PaymentMethod.PAYPAL,
 ])
 
-/** Order details offers "Retry payment": a FAILED online charge on a PENDING order before its deadline. */
-export function canRetryPayment(
+export interface OrderPaymentFacts {
+  status: OrderStatus
+  paymentStatus: OrderPaymentStatus
+  paymentMethod: PaymentMethod | null
+  expiresAt?: string | null
+}
+
+export const paymentFactsOf = (order: OrderDetail): OrderPaymentFacts => ({
+  status: order.status,
+  paymentStatus: order.paymentStatus,
+  paymentMethod: chargeMethodOf(order),
+  expiresAt: order.expiresAt,
+})
+
+export const isUnfinishedOnlinePayment = ({
+  status,
+  paymentStatus,
+  paymentMethod,
+  expiresAt,
+}: OrderPaymentFacts): boolean =>
+  status === OrderStatus.PENDING &&
+  (paymentStatus === OrderPaymentStatus.PENDING ||
+    paymentStatus === OrderPaymentStatus.UNPAID) &&
+  RETRYABLE_METHODS.has(paymentMethod) &&
+  expiresAt != null
+
+export const getShopperPaymentStatus = (
+  facts: OrderPaymentFacts,
+): OrderPaymentStatus =>
+  isUnfinishedOnlinePayment(facts)
+    ? OrderPaymentStatus.UNPAID
+    : facts.paymentStatus
+
+export type PaymentAction = 'complete' | 'retry'
+
+export function getPaymentAction(
   order: OrderDetail,
   now: Date = new Date(),
-): boolean {
-  return (
-    order.paymentStatus === OrderPaymentStatus.FAILED &&
-    order.status === OrderStatus.PENDING &&
-    RETRYABLE_METHODS.has(chargeMethodOf(order)) &&
-    (!order.expiresAt || new Date(order.expiresAt) > now)
-  )
+): PaymentAction | null {
+  const facts = paymentFactsOf(order)
+  const isOpen =
+    facts.status === OrderStatus.PENDING &&
+    RETRYABLE_METHODS.has(facts.paymentMethod) &&
+    (!facts.expiresAt || new Date(facts.expiresAt) > now)
+  if (!isOpen) return null
+  if (isUnfinishedOnlinePayment(facts)) return 'complete'
+  return facts.paymentStatus === OrderPaymentStatus.FAILED ? 'retry' : null
 }
 
 /** The cancel dialog's message: the API's `errCode`, never its `message`, picks it. */

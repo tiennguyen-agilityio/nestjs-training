@@ -189,6 +189,34 @@ describe('ProfilePageView', () => {
     expect(lastOrdersCall()).toEqual({ page: 1 })
   })
 
+  it('ProfilePageView shows Unpaid for an unfinished online payment', () => {
+    const paypal: OrderSummary = {
+      ...summary(
+        'CH-261129-0003',
+        OrderStatus.PENDING,
+        25.19,
+        '2026-11-29T05:00:00.000Z',
+      ),
+      paymentStatus: OrderPaymentStatus.PENDING,
+      paymentMethod: PaymentMethod.PAYPAL,
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    }
+    mockUseMyOrders.mockReturnValue(ordersState({ orders: [paypal, o2] }))
+    render(<ProfilePageView />)
+
+    const paymentColumn = screen
+      .getAllByRole('columnheader')
+      .findIndex((cell) => cell.textContent === 'Payment')
+    const paymentCellOf = (orderNumber: string) => {
+      const row = screen
+        .getByRole('link', { name: `#${orderNumber}` })
+        .closest('tr') as HTMLElement
+      return within(row).getAllByRole('cell')[paymentColumn]
+    }
+    expect(paymentCellOf(paypal.orderNumber)).toHaveTextContent(/^Unpaid$/)
+    expect(paymentCellOf(o2.orderNumber)).toHaveTextContent(/^Unpaid$/)
+  })
+
   it('clicking a row opens its details page', async () => {
     const user = userEvent.setup()
     render(<ProfilePageView />)

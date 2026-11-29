@@ -578,10 +578,10 @@ export class PaymentService {
         expiresAt: order.expiresAt ?? session.expiresAt,
       });
     }
-    if (
-      (payment.status as PaymentStatus) !== PaymentStatus.FAILED ||
-      (session && !session.endedUnpaid)
-    ) {
+    const isHeld =
+      (payment.status as PaymentStatus) === PaymentStatus.PENDING &&
+      Boolean(payment.transactionId);
+    if ((session && !session.endedUnpaid) || isHeld) {
       throw this.notPayable();
     }
     return this.retry(gateway, payment, order, userId, replaced);
