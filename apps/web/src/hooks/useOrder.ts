@@ -57,6 +57,7 @@ export const ordersQueryKeys = {
       params.search ?? '',
       params.status ?? '',
       params.shippingStatus ?? '',
+      params.paymentStatus ?? '',
     ] as const,
 }
 

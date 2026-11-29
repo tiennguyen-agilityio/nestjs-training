@@ -24,6 +24,7 @@ import {
   useOrders,
   useUpdateOrderShippingStatus,
   useUpdateOrderStatus,
+  type UseOrdersParams,
 } from '@/hooks/useOrder'
 import {
   cancelOrder,
@@ -226,6 +227,7 @@ describe('ordersQueryKeys.all', () => {
       '',
       '',
       '',
+      '',
     ])
     expect(
       ordersQueryKeys.all('u2', {
@@ -234,8 +236,44 @@ describe('ordersQueryKeys.all', () => {
         search: 'lan',
         status: OrderStatus.PENDING,
         shippingStatus: ShippingStatus.SHIPPING,
+        paymentStatus: OrderPaymentStatus.PAID,
       }),
-    ).toEqual(['orders', 'all', 'u2', 3, 20, 'lan', 'PENDING', 'SHIPPING'])
+    ).toEqual([
+      'orders',
+      'all',
+      'u2',
+      3,
+      20,
+      'lan',
+      'PENDING',
+      'SHIPPING',
+      'PAID',
+    ])
+  })
+
+  it('ordersQueryKeys.all changes when only paymentStatus changes', () => {
+    const base = { page: 1, status: OrderStatus.PENDING }
+
+    expect(
+      ordersQueryKeys.all('u1', {
+        ...base,
+        paymentStatus: OrderPaymentStatus.PAID,
+      }),
+    ).not.toEqual(
+      ordersQueryKeys.all('u1', {
+        ...base,
+        paymentStatus: OrderPaymentStatus.REFUNDED,
+      }),
+    )
+    expect(
+      ordersQueryKeys.all('u1', {
+        ...base,
+        paymentStatus: OrderPaymentStatus.PAID,
+      }),
+    ).not.toEqual(ordersQueryKeys.all('u1', base))
+    expect(
+      ordersQueryKeys.all('u1', { ...base, paymentStatus: undefined }),
+    ).toEqual(ordersQueryKeys.all('u1', base))
   })
 })
 
@@ -275,6 +313,36 @@ describe('useOrders', () => {
       template: CLERK_SESSION_TEMPLATE,
     })
     expect(result.current.meta).toEqual(meta)
+  })
+
+  it('useOrders refetches with the new paymentStatus when only the payment filter changes', async () => {
+    signedIn()
+    const paidRow = { id: 'order-2', orderNumber: 'CH-2' } as OrderSummary
+    mockFetchOrders.mockImplementation(async ({ paymentStatus } = {}) => ({
+      ok: true,
+      orders:
+        paymentStatus === OrderPaymentStatus.PAID ? [paidRow] : [summaryRow],
+      meta,
+    }))
+
+    const unfiltered: UseOrdersParams = { page: 1 }
+    const { result, rerender } = renderWithClient(
+      (props: UseOrdersParams) => useOrders(props),
+      unfiltered,
+    )
+    await waitFor(() => expect(result.current.orders).toEqual([summaryRow]))
+
+    rerender({ page: 1, paymentStatus: OrderPaymentStatus.PAID })
+    await waitFor(() => expect(result.current.orders).toEqual([paidRow]))
+    expect(mockFetchOrders).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 1,
+        paymentStatus: OrderPaymentStatus.PAID,
+      }),
+    )
+
+    rerender({ page: 1 })
+    await waitFor(() => expect(result.current.orders).toEqual([summaryRow]))
   })
 
   it('useOrders exposes the service error message', async () => {
