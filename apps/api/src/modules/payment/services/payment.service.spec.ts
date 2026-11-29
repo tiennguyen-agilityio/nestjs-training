@@ -570,6 +570,9 @@ describe('PaymentService', () => {
       });
       expect(order.status).toBe(OrderStatus.CONFIRMED);
       expect(order.expiresAt).toBeNull();
+      expect(orderRepository.findById).toHaveBeenCalledWith(ORDER_ID, {
+        includeDeleted: true,
+      });
       expect(paymentRepository.save).toHaveBeenCalledWith(payment, null);
       expect(orderRepository.transactionalWithOutbox).toHaveBeenCalledTimes(1);
       expect(refundService.startLocked).not.toHaveBeenCalled();
@@ -655,6 +658,45 @@ describe('PaymentService', () => {
       await service.apply({ ...failed, reason: 'Checkout session expired' });
       expect(payment.status).toBe(PaymentStatus.FAILED);
       expect(payment.failureReason).toBe('Checkout session expired');
+    });
+
+    it('apply failed gives a PENDING order whose held charge cleared its deadline a new payment window', async () => {
+      order = buildOrder({ expiresAt: null });
+      payment = buildPayment({ transactionId: 'CAPTURE-1' });
+      lockReturns(payment);
+      const before = Date.now();
+
+      await expect(service.apply(failed)).resolves.toBe(true);
+
+      expect(payment.status).toBe(PaymentStatus.FAILED);
+      // The deadline is rounded down to a whole second of a later clock read.
+      const window = (order.expiresAt as Date).getTime() - before;
+      expect(window).toBeGreaterThan(1440 * 60_000 - 2000);
+      expect(window).toBeLessThan(1440 * 60_000 + 1000);
+      expect(orderRepository.findById).toHaveBeenCalledWith(ORDER_ID, {
+        includeDeleted: true,
+      });
+      expect(paymentRepository.save).toHaveBeenCalledWith(payment, null);
+    });
+
+    it('apply failed leaves a CANCELLED order with no deadline as it is', async () => {
+      order = buildOrder({ status: OrderStatus.CANCELLED, expiresAt: null });
+      payment = buildPayment({ transactionId: 'CAPTURE-1' });
+      lockReturns(payment);
+
+      await expect(service.apply(failed)).resolves.toBe(true);
+
+      expect(order.expiresAt).toBeNull();
+    });
+
+    it('apply failed of a charge that was never held leaves the deadline as it is', async () => {
+      order = buildOrder({ expiresAt: null });
+      payment = buildPayment();
+      lockReturns(payment);
+
+      await expect(service.apply(failed)).resolves.toBe(true);
+
+      expect(order.expiresAt).toBeNull();
     });
 
     it('apply failed on a payment already FAILED with the same reason changes nothing', async () => {
@@ -1185,6 +1227,9 @@ describe('PaymentService', () => {
       expect(paymentRepository.save).toHaveBeenCalledWith(payment, null);
       expect(order.status).toBe(OrderStatus.PENDING);
       expect(order.expiresAt).toBeNull();
+      expect(orderRepository.findById).toHaveBeenCalledWith(ORDER_ID, {
+        includeDeleted: true,
+      });
     });
 
     it('apply pending keeps the FAILED charge of a cancelled order and logs it', async () => {

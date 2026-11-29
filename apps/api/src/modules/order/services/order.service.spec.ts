@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Mock } from 'vitest';
 import {
@@ -131,7 +132,9 @@ describe('OrderService', () => {
     | 'lockForPayment'
     | 'save'
     | 'saveCancelled'
-    | 'saveDelivered',
+    | 'saveDelivered'
+    | 'findOverdueIds'
+    | 'withOwnContext',
     Mock
   >;
   let enqueueCheckoutExpire: Mock;
@@ -184,6 +187,8 @@ describe('OrderService', () => {
       save: vi.fn(),
       saveCancelled: vi.fn(),
       saveDelivered: vi.fn(),
+      findOverdueIds: vi.fn().mockResolvedValue([]),
+      withOwnContext: vi.fn((work: () => Promise<unknown>) => work()),
     };
     cartService = {
       lockForCheckout: vi.fn().mockResolvedValue(cartWith(lineOf())),
@@ -1658,6 +1663,170 @@ describe('OrderService', () => {
         method: PaymentMethod.CARD,
         checkoutSessionId: 'cs_1',
       });
+    });
+  });
+
+  describe('expireOverdue', () => {
+    const MINUTE_MS = 60_000;
+
+    interface OverdueOptions {
+      id?: string;
+      status?: OrderStatus;
+      shippingStatus?: ShippingStatus;
+      expiresAt?: Date | null;
+      transactionId?: string | null;
+    }
+
+    const overdueOrder = ({
+      id = 'o1',
+      status = OrderStatus.PENDING,
+      shippingStatus = ShippingStatus.PENDING,
+      expiresAt = new Date(Date.now() - 11 * MINUTE_MS),
+      transactionId = null,
+    }: OverdueOptions = {}) => {
+      const payment = {
+        id: `payment-${id}`,
+        type: PaymentType.CHARGE,
+        method: PaymentMethod.CARD,
+        status: PaymentStatus.PENDING,
+        checkoutSessionId: 'cs_1',
+        transactionId,
+        failureReason: null as string | null,
+      };
+      return {
+        order: {
+          id,
+          status,
+          shippingStatus,
+          expiresAt,
+          items: {
+            getItems: () => [
+              { productVariant: { id: 'variant-b' }, quantity: 1 },
+              { productVariant: { id: 'variant-a' }, quantity: 2 },
+            ],
+          },
+          payments: { getItems: () => [payment] },
+        } as unknown as Order,
+        payment,
+      };
+    };
+
+    it('expireOverdue cancels each overdue order with no actor and no refund', async () => {
+      const { order, payment } = overdueOrder();
+      orderRepository.findOverdueIds.mockResolvedValueOnce(['o1']);
+      orderRepository.lockForStatusChange.mockResolvedValue(order);
+
+      await expect(service.expireOverdue(100)).resolves.toBe(1);
+
+      expect(orderRepository.findOverdueIds).toHaveBeenCalledWith(
+        expect.any(Date),
+        100,
+        [],
+      );
+      const [cutoff] = orderRepository.findOverdueIds.mock.calls[0] as [Date];
+      expect(Date.now() - cutoff.getTime()).toBeGreaterThanOrEqual(
+        10 * MINUTE_MS,
+      );
+      expect(Date.now() - cutoff.getTime()).toBeLessThan(11 * MINUTE_MS);
+      expect(orderRepository.lockForStatusChange).toHaveBeenCalledWith({
+        id: 'o1',
+      });
+      expect(productVariantService.release).toHaveBeenNthCalledWith(
+        1,
+        'variant-a',
+        2,
+        null,
+      );
+      expect(productVariantService.release).toHaveBeenNthCalledWith(
+        2,
+        'variant-b',
+        1,
+        null,
+      );
+      expect(payment.status).toBe(PaymentStatus.FAILED);
+      expect(payment.failureReason).toBe('Payment window expired');
+      expect(order.status).toBe(OrderStatus.CANCELLED);
+      expect(order.expiresAt).toBeNull();
+      expect(orderRepository.saveCancelled).toHaveBeenCalledWith(order, null);
+      expect(enqueueCheckoutExpire).toHaveBeenCalledWith({
+        paymentId: payment.id,
+        method: PaymentMethod.CARD,
+        checkoutSessionId: 'cs_1',
+      });
+      expect(refundService.startLocked).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['CONFIRMED', { status: OrderStatus.CONFIRMED }],
+      ['no deadline', { expiresAt: null }],
+      [
+        'a deadline inside the 10 minute grace',
+        { expiresAt: new Date(Date.now() - MINUTE_MS) },
+      ],
+      ['shipping started', { shippingStatus: ShippingStatus.SHIPPING }],
+      [
+        'a deadline not reached',
+        { expiresAt: new Date(Date.now() + MINUTE_MS) },
+      ],
+      ['a held charge', { transactionId: 'pi_held' }],
+    ] as [string, OverdueOptions][])(
+      'expireOverdue skips an order that is no longer overdue under the lock: %s',
+      async (_case, options) => {
+        const { order } = overdueOrder(options);
+        orderRepository.findOverdueIds.mockResolvedValueOnce(['o1']);
+        orderRepository.lockForStatusChange.mockResolvedValue(order);
+
+        await expect(service.expireOverdue(100)).resolves.toBe(0);
+
+        expect(productVariantService.release).not.toHaveBeenCalled();
+        expect(orderRepository.saveCancelled).not.toHaveBeenCalled();
+        expect(order.status).toBe(options.status ?? OrderStatus.PENDING);
+      },
+    );
+
+    it('expireOverdue skips an order that is gone under the lock', async () => {
+      orderRepository.findOverdueIds.mockResolvedValueOnce(['o1']);
+      orderRepository.lockForStatusChange.mockResolvedValue(null);
+
+      await expect(service.expireOverdue(100)).resolves.toBe(0);
+
+      expect(orderRepository.saveCancelled).not.toHaveBeenCalled();
+    });
+
+    it('expireOverdue logs a failing order and goes on with the rest', async () => {
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const { order } = overdueOrder({ id: 'o2' });
+      orderRepository.findOverdueIds.mockResolvedValueOnce(['o1', 'o2']);
+      orderRepository.lockForStatusChange
+        .mockRejectedValueOnce(new Error('deadlock'))
+        .mockResolvedValueOnce(order);
+
+      await expect(service.expireOverdue(100)).resolves.toBe(1);
+
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(orderRepository.saveCancelled).toHaveBeenCalledWith(order, null);
+    });
+
+    it('expireOverdue reads the next batch past the orders it could not cancel', async () => {
+      vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { order } = overdueOrder({ id: 'o2' });
+      orderRepository.findOverdueIds
+        .mockResolvedValueOnce(['o1'])
+        .mockResolvedValueOnce(['o2']);
+      orderRepository.lockForStatusChange
+        .mockRejectedValueOnce(new Error('holds no reservation'))
+        .mockResolvedValueOnce(order);
+
+      await expect(service.expireOverdue(1)).resolves.toBe(1);
+
+      expect(
+        (orderRepository.findOverdueIds.mock.calls as unknown[][]).map(
+          (call) => call[2],
+        ),
+      ).toEqual([[], ['o1'], ['o1']]);
+      expect(orderRepository.saveCancelled).toHaveBeenCalledWith(order, null);
     });
   });
 });

@@ -208,6 +208,43 @@ export class OrderRepository extends BaseRepository<Order> {
     return refund;
   }
 
+  /**
+   * Ids of the non-deleted PENDING, unshipped orders whose payment deadline is
+   * at or before `cutoff` and with no charge the gateway holds, oldest
+   * deadline first, leaving out `excludeIds`: the same test `OrderService`
+   * repeats under the lock, so a row it would skip takes no place in the
+   * batch.
+   */
+  findOverdueIds(
+    cutoff: Date,
+    limit: number,
+    excludeIds: readonly string[] = [],
+  ): Promise<string[]> {
+    const excluded =
+      excludeIds.length > 0
+        ? `and o.id not in (${excludeIds.map(() => '?').join(', ')})`
+        : '';
+    return this.selectIds(
+      `select o.id from orders o
+where o.status = 'PENDING' and o.shipping_status = 'PENDING'
+  and o.expires_at <= ? and o.deleted_at is null
+  and not exists (
+    select 1 from payments p
+    where p.order_id = o.id and p.type = 'CHARGE' and p.status = 'PENDING'
+      and p.transaction_id is not null
+  )
+  ${excluded}
+order by o.expires_at
+limit ?`,
+      [cutoff, ...excludeIds, limit],
+    );
+  }
+
+  /** Runs `work` in a persistence context of its own: callable outside a request (a job). */
+  withOwnContext<R>(work: () => Promise<R>): Promise<R> {
+    return this.inOwnContext(work);
+  }
+
   /** The order of a payment, locked as `lockForStatusChange` locks it. */
   async lockForPayment(paymentId: string): Promise<Order | null> {
     const [orderId] = await this.selectIds(

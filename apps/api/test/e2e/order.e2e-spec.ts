@@ -21,6 +21,7 @@ import { UserService } from './../../src/modules/user/services/user.service.js';
 import { CategoryService } from './../../src/modules/category/services/category.service.js';
 import { ProductService } from './../../src/modules/product/services/product.service.js';
 import { ShippingMethodService } from './../../src/modules/shipping-method/services/shipping-method.service.js';
+import { OrderExpiryJob } from './../../src/modules/order/jobs/order-expiry.job.js';
 
 vi.mock('@clerk/express', async () => {
   const actual: object = await vi.importActual('@clerk/express');
@@ -1031,6 +1032,112 @@ describe('OrderController (e2e)', () => {
 
     it('POST /orders/:idOrOrderNumber/cancel without a session returns 401', async () => {
       await cancel(randomUUID()).expect(401);
+    });
+  });
+
+  describe('order expiry job', () => {
+    const placeAs = async (
+      clerkId: string,
+      paymentMethod: 'COD' | 'CARD',
+    ): Promise<{ order: OrderBody; variantId: string }> => {
+      const methodId = await createMethod();
+      const { variantId } = await createProduct(5);
+      signIn(clerkId);
+      await addToCart(variantId, 2);
+      const response = await request(app.getHttpServer())
+        .post(ORDERS)
+        .set('Idempotency-Key', randomUUID())
+        .send(body(methodId, paymentMethod))
+        .expect(201);
+      return { order: orderOf(response), variantId };
+    };
+
+    const orderState = async (orderId: string) =>
+      (
+        await execute<{ status: string; expires_at: Date | null }[]>(
+          'select status, expires_at from orders where id = ?',
+          [orderId],
+        )
+      )[0];
+
+    it('the expiry job cancels an overdue card order and releases its stock', async () => {
+      const user = await createUser();
+      const { order, variantId } = await placeAs(user.clerkId, 'CARD');
+      await execute(
+        `update orders set expires_at = now() - interval '11 minutes' where id = ?`,
+        [order.id],
+      );
+
+      await app.get(OrderExpiryJob).expire();
+
+      expect(await orderState(order.id)).toEqual({
+        status: 'CANCELLED',
+        expires_at: null,
+      });
+      const charges = await execute<
+        { status: string; failure_reason: string | null }[]
+      >(
+        `select status, failure_reason from payments where order_id = ? and type = 'CHARGE'`,
+        [order.id],
+      );
+      expect(charges).toEqual([
+        { status: 'FAILED', failure_reason: 'Payment window expired' },
+      ]);
+      expect(await variantRow(variantId)).toEqual({
+        stock_quantity: 5,
+        reserved_quantity: 0,
+      });
+      expect(
+        await execute(
+          `select quantity, created_by from inventory_movements
+           where order_id = ? and type = 'RELEASE'`,
+          [order.id],
+        ),
+      ).toEqual([{ quantity: 2, created_by: null }]);
+    });
+
+    it('the expiry job leaves an overdue order that is held or shipped alone', async () => {
+      const user = await createUser();
+      const held = await placeAs(user.clerkId, 'CARD');
+      const shipped = await placeAs(user.clerkId, 'CARD');
+      await execute(
+        `update orders set expires_at = now() - interval '11 minutes' where id in (?, ?)`,
+        [held.order.id, shipped.order.id],
+      );
+      await execute(
+        `update payments set transaction_id = ? where order_id = ? and type = 'CHARGE'`,
+        [`pi_held_${randomUUID()}`, held.order.id],
+      );
+      await execute(
+        `update orders set shipping_status = 'SHIPPING' where id = ?`,
+        [shipped.order.id],
+      );
+
+      await app.get(OrderExpiryJob).expire();
+
+      for (const { order, variantId } of [held, shipped]) {
+        expect((await orderState(order.id)).status).toBe('PENDING');
+        expect((await variantRow(variantId)).reserved_quantity).toBe(2);
+      }
+    });
+
+    it('the expiry job leaves COD, not-yet-due and just-expired orders alone', async () => {
+      const user = await createUser();
+      const cod = await placeAs(user.clerkId, 'COD');
+      const card = await placeAs(user.clerkId, 'CARD');
+      const justExpired = await placeAs(user.clerkId, 'CARD');
+      await execute(
+        `update orders set expires_at = now() - interval '1 minute' where id = ?`,
+        [justExpired.order.id],
+      );
+
+      await app.get(OrderExpiryJob).expire();
+
+      for (const { order, variantId } of [cod, card, justExpired]) {
+        expect((await orderState(order.id)).status).toBe('PENDING');
+        expect((await variantRow(variantId)).reserved_quantity).toBe(2);
+      }
+      expect((await orderState(card.order.id)).expires_at).not.toBeNull();
     });
   });
 
