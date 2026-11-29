@@ -1,4 +1,4 @@
-import { VALIDATION_RULES } from '@repo/constants'
+import { UserRole, VALIDATION_RULES } from '@repo/constants'
 
 export const ERROR_MESSAGES = {
   ORDER_NOT_FOUND: 'Order not found.',
@@ -279,10 +279,21 @@ export const DIALOG_MESSAGES = {
     },
   },
   USER: {
+    FALLBACK_LABEL: 'this user',
     DELETE: {
       ACTION: 'Delete user',
       DESCRIPTION: (userLabel: string) =>
         `Are you sure you want to delete ${userLabel}? This action cannot be undone.`,
+    },
+    ROLE_CHANGE: {
+      TITLE: 'Change role?',
+      ACTION: 'Change role',
+      DESCRIPTION: {
+        [UserRole.ADMIN]: (userLabel: string) =>
+          `Make ${userLabel} an Admin? They get full dashboard access.`,
+        [UserRole.USER]: (userLabel: string) =>
+          `Make ${userLabel} a User? They lose dashboard access.`,
+      } satisfies Record<UserRole, (userLabel: string) => string>,
     },
   },
 }
