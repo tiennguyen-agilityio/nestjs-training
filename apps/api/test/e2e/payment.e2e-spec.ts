@@ -609,6 +609,61 @@ describe('Payments (e2e)', () => {
       expect((await orderRow(expired.orderId)).status).toBe('PENDING');
     });
 
+    it('POST /webhooks/stripe checkout.session.completed confirms an order whose shipping method was deleted', async () => {
+      const user = await createUser();
+      const sessionId = `cs_test_e2e_${suffix()}`;
+      const { orderId, paymentId } = await seedOrder(user.id, { sessionId });
+      await execute(
+        `update shipping_methods set deleted_at = now()
+         where id = (select shipping_method_id from orders where id = ?)`,
+        [orderId],
+      );
+
+      await deliver(
+        completed(paymentId, `pi_test_e2e_${suffix()}`, sessionId),
+      ).expect(200);
+
+      expect((await paymentRow(paymentId)).status).toBe('PAID');
+      expect(await orderRow(orderId)).toMatchObject({
+        status: 'CONFIRMED',
+        expires_at: null,
+      });
+    });
+
+    it('POST /webhooks/stripe decline of a held charge gives its order a new deadline, even with its shipping method deleted', async () => {
+      const user = await createUser();
+      const held = await seedOrder(user.id, {
+        sessionId: `cs_test_e2e_${suffix()}`,
+      });
+      await execute('update orders set expires_at = null where id = ?', [
+        held.orderId,
+      ]);
+      await execute('update payments set transaction_id = ? where id = ?', [
+        `pi_held_${suffix()}`,
+        held.paymentId,
+      ]);
+      await execute(
+        `update shipping_methods set deleted_at = now()
+         where id = (select shipping_method_id from orders where id = ?)`,
+        [held.orderId],
+      );
+
+      await deliver(
+        stripeEvent('payment_intent.payment_failed', {
+          object: 'payment_intent',
+          metadata: { paymentId: held.paymentId },
+          last_payment_error: { message: 'Your card was declined.' },
+        }),
+      ).expect(200);
+
+      expect((await paymentRow(held.paymentId)).status).toBe('FAILED');
+      const row = await orderRow(held.orderId);
+      expect(row.status).toBe('PENDING');
+      const window = new Date(row.expires_at as Date).getTime() - Date.now();
+      expect(window).toBeGreaterThan(1440 * 60_000 - 60_000);
+      expect(window).toBeLessThanOrEqual(1440 * 60_000);
+    });
+
     it('POST /webhooks/stripe with a bad signature returns 401 and changes nothing (AC6)', async () => {
       const user = await createUser();
       const sessionId = `cs_test_e2e_${suffix()}`;

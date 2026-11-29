@@ -158,7 +158,11 @@ export class PaymentService {
           ) {
             return false;
           }
-          const order = await this.orderRepository.findById(payment.order.id);
+          // Soft-delete filter off: it would hide an order of a deleted
+          // customer or shipping method, which the expiry job then cancels.
+          const order = await this.orderRepository.findById(payment.order.id, {
+            includeDeleted: true,
+          });
           if (!order || (order.status as OrderStatus) !== OrderStatus.PENDING) {
             this.logger.warn(
               `Payment ${payment.id} is held as ${event.transactionId} but its order is ${order?.status ?? 'missing'}`,
@@ -180,8 +184,30 @@ export class PaymentService {
           ) {
             return false;
           }
+          // A held charge cleared its order's deadline: when it fails, a new
+          // one lets the order still expire (and release its stock) if it is
+          // never paid. Soft-delete filter off, as an order of a deleted
+          // customer or shipping method must get one too.
+          const wasHeld =
+            (payment.status as PaymentStatus) === PaymentStatus.PENDING &&
+            Boolean(payment.transactionId);
           payment.status = PaymentStatus.FAILED;
           payment.failureReason = event.reason;
+          const order = wasHeld
+            ? await this.orderRepository.findById(payment.order.id, {
+                includeDeleted: true,
+              })
+            : null;
+          if (
+            order &&
+            (order.status as OrderStatus) === OrderStatus.PENDING &&
+            !order.expiresAt
+          ) {
+            order.expiresAt = toWholeSecond(
+              Date.now() +
+                VALIDATION_RULES.ORDER.PAYMENT_EXPIRY_MINUTES * MINUTE_MS,
+            );
+          }
           await this.paymentRepository.save(payment, actorId);
           return true;
         }
@@ -190,7 +216,10 @@ export class PaymentService {
         payment.transactionId = event.transactionId;
         payment.completedAt = event.paidAt;
         payment.failureReason = null;
-        const order = await this.orderRepository.findById(payment.order.id);
+        // Soft-delete filter off, as in the `pending` branch.
+        const order = await this.orderRepository.findById(payment.order.id, {
+          includeDeleted: true,
+        });
         if (order && (order.status as OrderStatus) === OrderStatus.PENDING) {
           order.status = OrderStatus.CONFIRMED;
           order.expiresAt = null;

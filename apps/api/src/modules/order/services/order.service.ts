@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import {
   OrderStatus,
@@ -69,6 +69,13 @@ const SHOPPER_CANCELLABLE: ReadonlySet<OrderStatus> = new Set([
 
 const ORDER_NUMBER_ATTEMPTS = 5;
 const CANCELLED_REASON = 'Cancelled';
+const EXPIRED_REASON = 'Payment window expired';
+/**
+ * How long after its deadline an order is cancelled: a checkout paid just
+ * before the deadline gets this long for its webhook to confirm it, instead
+ * of being cancelled and then refunded.
+ */
+export const ORDER_EXPIRY_GRACE_MS = 10 * 60_000;
 const EXPIRING_METHODS = new Set([PaymentMethod.CARD, PaymentMethod.PAYPAL]);
 
 const money = (amount: number): string => amount.toFixed(2);
@@ -107,8 +114,30 @@ const statusFactsOf = (order: Order): StatusFacts => ({
   }),
 });
 
+/**
+ * Still overdue under the lock, as `OrderRepository.findOverdueIds` selects:
+ * PENDING and not shipped, its deadline at or before `cutoff`, and no charge
+ * the gateway holds (a held charge clears the deadline, but a row changed by
+ * hand must not be cancelled either).
+ */
+const isOverdue = (order: Order, cutoff: Date): boolean =>
+  (order.status as OrderStatus) === OrderStatus.PENDING &&
+  (order.shippingStatus as ShippingStatus) === ShippingStatus.PENDING &&
+  order.expiresAt !== null &&
+  order.expiresAt.getTime() <= cutoff.getTime() &&
+  !order.payments
+    .getItems()
+    .some(
+      (payment) =>
+        (payment.type as PaymentType) === PaymentType.CHARGE &&
+        (payment.status as PaymentStatus) === PaymentStatus.PENDING &&
+        Boolean(payment.transactionId),
+    );
+
 @Injectable()
 export class OrderService {
+  private readonly logger = new Logger(OrderService.name);
+
   constructor(
     private readonly orderRepository: OrderRepository,
     private readonly cartService: CartService,
@@ -210,6 +239,62 @@ export class OrderService {
         return ResponseOrderDto.fromEntity(order);
       },
     );
+  }
+
+  /**
+   * Cancels the PENDING orders whose payment deadline passed more than
+   * `ORDER_EXPIRY_GRACE_MS` ago, read `limit` at a time, each in its own
+   * transaction with no actor and no refund: the cancel steps release its
+   * stock, fail its PENDING charge and expire its checkout. An order that
+   * changed before its lock is skipped; one that fails is logged, and the
+   * next batch leaves both out, so they never hold back the rest. Returns
+   * how many were cancelled.
+   */
+  async expireOverdue(limit: number): Promise<number> {
+    const cutoff = new Date(Date.now() - ORDER_EXPIRY_GRACE_MS);
+    const passed: string[] = [];
+    let cancelled = 0;
+    for (;;) {
+      const ids = await this.orderRepository.withOwnContext(() =>
+        this.orderRepository.findOverdueIds(cutoff, limit, [...passed]),
+      );
+      if (ids.length === 0) return cancelled;
+      for (const id of ids) {
+        if (await this.expireOne(id, cutoff)) cancelled += 1;
+        else passed.push(id);
+      }
+    }
+  }
+
+  /** Cancels one overdue order if it still is under its lock; false if not or if it failed. */
+  private async expireOne(id: string, cutoff: Date): Promise<boolean> {
+    try {
+      return await this.orderRepository.withOwnContext(() =>
+        this.orderRepository.transactionalWithOutbox(
+          async (enqueueCheckoutExpire, enqueueRefund) => {
+            const order = await this.orderRepository.lockForStatusChange({
+              id,
+            });
+            if (!order || !isOverdue(order, cutoff)) return false;
+            await this.cancelLocked(
+              order,
+              null,
+              enqueueCheckoutExpire,
+              enqueueRefund,
+              'none',
+              EXPIRED_REASON,
+            );
+            return true;
+          },
+        ),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Could not cancel overdue order ${id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      return false;
+    }
   }
 
   /**
@@ -469,8 +554,9 @@ export class OrderService {
    * A locked order's cancel steps: releases each item's held stock (RELEASE),
    * fails the PENDING charges, cancels the order and queues the expiry of any
    * open checkout session. A PAID charge is left as it is; `'full'` (the
-   * shopper's cancel) also refunds it in full, `'none'` (an admin cancel or a
-   * return) leaves the refund to the admin's separate step.
+   * shopper's cancel) also refunds it in full, `'none'` (an admin cancel, a
+   * return or an expiry) leaves the refund to the admin's separate step.
+   * `failureReason` is written on each failed charge.
    */
   private async cancelLocked(
     order: Order,
@@ -478,6 +564,7 @@ export class OrderService {
     enqueueCheckoutExpire: EnqueueCheckoutExpire,
     enqueueRefund: EnqueueRefund,
     refund: 'full' | 'none',
+    failureReason: string = CANCELLED_REASON,
   ): Promise<void> {
     const items = [...order.items.getItems()].sort((a, b) =>
       a.productVariant.id.localeCompare(b.productVariant.id),
@@ -503,7 +590,7 @@ export class OrderService {
     for (const charge of charges) {
       if ((charge.status as PaymentStatus) === PaymentStatus.PENDING) {
         charge.status = PaymentStatus.FAILED;
-        charge.failureReason = CANCELLED_REASON;
+        charge.failureReason = failureReason;
       }
     }
     order.status = OrderStatus.CANCELLED;
