@@ -93,6 +93,7 @@ describe('ResponseOrderDetailDto', () => {
       firstName: 'Lan',
       lastName: 'Nguyễn',
       email: 'lan@example.com',
+      avatarUrl: null,
     });
     expect(dto).toMatchObject({
       id: 'order-1',

@@ -12,7 +12,7 @@ import {
   // SHIPPING_STATUS_OPTIONS,
   // SHIPPING_TRANSITIONS,
 } from '@/constants/order'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar } from '@/components/Avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import {
@@ -21,10 +21,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { EMPTY_IMAGE } from '@/constants/images'
 import { dashboardOrderPath } from '@/constants/routes'
 import { type OrderSummary } from '@/types/order'
-import { formatPrice } from '@/utils/common'
+import { formatPrice, getNameInitials } from '@/utils/common'
 import {
   formatOrderCustomerName,
   formatOrderListDate,
@@ -59,12 +58,13 @@ export function OrderTableRow({
   const orderLabel = order.orderNumber?.trim() || order.id
   const displayId = orderLabel.startsWith('#') ? orderLabel : `#${orderLabel}`
   const customerName = formatOrderCustomerName(order)
-  const { firstName = '', lastName = '', email = '' } = order.customer || {}
-  const initials =
-    `${firstName?.trim().charAt(0) ?? ''}${lastName?.trim().charAt(0) ?? ''}`
-      .toUpperCase()
-      .trim()
-  const avatarFallback = initials || '?'
+  const {
+    firstName = '',
+    lastName = '',
+    email = '',
+    avatarUrl = null,
+  } = order.customer || {}
+  const avatarFallback = getNameInitials(firstName, lastName) || '?'
   const statusP = getOrderStatusPresentation(order.status)
   const isDeleteActionDisabled = isDeleteDisabled
   const shipping = getShippingStatusPresentation(order.shippingStatus)
@@ -101,14 +101,16 @@ export function OrderTableRow({
           {formatOrderListDate(order.createdAt)}
         </p>
       </td>
-      <td className="min-w-0 px-4 py-4 align-middle">
+      <td data-label="Customer" className="min-w-0 px-4 py-4 align-middle">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="hidden size-10 shrink-0 2xl:flex">
-            <AvatarImage src={EMPTY_IMAGE} alt="" />
-            <AvatarFallback className="text-xs font-semibold">
-              {avatarFallback}
-            </AvatarFallback>
-          </Avatar>
+          <span className="flex shrink-0">
+            <Avatar
+              size="lg"
+              name={avatarFallback}
+              src={avatarUrl ?? ''}
+              alt={customerName}
+            />
+          </span>
           <div className="min-w-0">
             <p className="truncate font-semibold text-foreground">
               {customerName}
@@ -119,7 +121,10 @@ export function OrderTableRow({
           </div>
         </div>
       </td>
-      <td className="min-w-0 px-3 py-4 align-middle text-center">
+      <td
+        data-label="Status"
+        className="min-w-0 px-3 py-4 align-middle text-center"
+      >
         {/* Order status update disabled: order feature not implemented on backend yet */}
         {nextOrderStatuses.length > 0 ? (
           <DropdownMenu>
@@ -201,17 +206,20 @@ export function OrderTableRow({
           </Badge>
         )}
       </td> */}
-      <td className="px-3 py-4 align-middle text-center">
+      <td
+        data-label="Shipping status"
+        className="px-3 py-4 align-middle text-center"
+      >
         <Badge className={cn(TABLE_CELL_BADGE_CLASS, shipping.badgeClassName)}>
           {shipping.label}
         </Badge>
       </td>
-      <td className="px-3 py-4 align-middle text-center">
+      <td data-label="Total" className="px-3 py-4 align-middle text-center">
         <p className="text-sm font-bold text-foreground">
           {formatPrice(order.totalAmount)}
         </p>
       </td>
-      <td className="px-3 py-4 align-middle">
+      <td data-label="Actions" className="px-3 py-4 align-middle">
         <div className="flex justify-center gap-1">
           {/* Delete disabled: order feature not implemented on backend yet */}
           <Link

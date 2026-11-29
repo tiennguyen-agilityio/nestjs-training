@@ -30,7 +30,7 @@ export const ORDER_STATUS_FILTER_OPTIONS: OptionItem[] = [
 
 export const ALL_SHIPPING_STATUS_VALUE = 'all'
 export const SHIPPING_STATUS_OPTIONS: OptionItem[] = [
-  { value: ALL_SHIPPING_STATUS_VALUE, label: 'All shipping statuses' },
+  { value: ALL_SHIPPING_STATUS_VALUE, label: 'All shipping' },
   { value: ShippingStatus.PENDING, label: 'Pending' },
   { value: ShippingStatus.SHIPPING, label: 'Shipping' },
   { value: ShippingStatus.DELIVERED, label: 'Delivered' },
@@ -39,7 +39,7 @@ export const SHIPPING_STATUS_OPTIONS: OptionItem[] = [
 
 export const ALL_PAYMENT_STATUS_VALUE = 'all'
 export const PAYMENT_STATUS_FILTER_OPTIONS: OptionItem[] = [
-  { value: ALL_PAYMENT_STATUS_VALUE, label: 'All payment statuses' },
+  { value: ALL_PAYMENT_STATUS_VALUE, label: 'All payments' },
   ...Object.values(OrderPaymentStatus).map((value) => ({
     value,
     label: getPaymentStatusPresentation(value).label,
@@ -71,7 +71,7 @@ export const ORDERS_TABLE_COLUMNS: TableColumn[] = [
   {
     key: 'order',
     label: 'Order',
-    className: 'w-56 min-w-0 px-4 py-4',
+    className: 'w-54 min-w-0 px-4 py-4',
   },
   {
     key: 'customer',
@@ -91,12 +91,12 @@ export const ORDERS_TABLE_COLUMNS: TableColumn[] = [
   {
     key: 'total',
     label: 'Total',
-    className: 'w-28 px-3 text-center',
+    className: 'w-24 px-3 text-center',
   },
   {
     key: 'actions',
     label: 'Actions',
-    className: 'w-28 px-3 text-center',
+    className: 'w-25 px-3 text-center',
   },
 ]
 

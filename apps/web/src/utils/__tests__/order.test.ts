@@ -216,7 +216,14 @@ describe('formatOrderCustomerName', () => {
     expect(formatOrderCustomerName(summaryOf())).toBe('Lan Nguyen')
     expect(
       formatOrderCustomerName(
-        summaryOf({ customer: { firstName: ' ', lastName: '', email: 'a' } }),
+        summaryOf({
+          customer: {
+            firstName: ' ',
+            lastName: '',
+            email: 'a',
+            avatarUrl: null,
+          },
+        }),
       ),
     ).toBe('—')
   })

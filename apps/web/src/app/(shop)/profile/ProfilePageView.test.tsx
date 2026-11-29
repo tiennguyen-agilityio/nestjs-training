@@ -79,7 +79,12 @@ const summary = (
   id: `id-${orderNumber}`,
   orderNumber,
   userId: 'user-1',
-  customer: { firstName: 'Jane', lastName: 'Doe', email: 'jane@example.com' },
+  customer: {
+    firstName: 'Jane',
+    lastName: 'Doe',
+    email: 'jane@example.com',
+    avatarUrl: null,
+  },
   status,
   shippingStatus: ShippingStatus.PENDING,
   paymentStatus: OrderPaymentStatus.UNPAID,

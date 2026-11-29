@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { Download, Printer } from 'lucide-react'
 import { toast } from 'sonner'
 
 import ConfirmActionDialog from '@/components/ConfirmActionDialog'
@@ -10,7 +9,6 @@ import Table from '@/components/Table'
 import { PaginationBar } from '@/components/Pagination'
 import { SearchInput } from '@/components/SearchInput'
 import { Select } from '@/components/Select'
-import { Button } from '@/components/ui/button'
 import { SUCCESS_MESSAGES } from '@/constants/messages'
 import {
   ALL_ORDER_STATUSES_VALUE,
@@ -184,7 +182,7 @@ export default function OrdersPageContent() {
     : '#unknown'
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex min-w-0 flex-col gap-6">
       <ConfirmActionDialog
         data-testid="modal-confirm-delete-order"
         item={pendingDelete}
@@ -212,64 +210,50 @@ export default function OrdersPageContent() {
       />
 
       <section className="overflow-hidden rounded-3xl border border-outline-variant/40 bg-card">
-        <div className="flex min-w-0 flex-col gap-3 border-b border-outline-variant/30 p-4 md:flex-row md:flex-wrap md:items-center md:gap-3 lg:justify-between">
-          <SearchInput
-            ref={searchInputRef}
-            value={searchInput}
-            onChange={handleQueryChange}
-            placeholder="Search by order number, customer or email"
-            aria-label="Search orders"
-            containerClassName="h-12 bg-surface-container-high w-full md:w-auto md:min-w-0 md:max-w-sm md:flex-1"
-          />
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-3">
-            <div className="flex w-full min-w-0 gap-4 md:w-72 md:max-w-80 md:shrink-0">
-              <Select
-                variant="filter"
-                placeholder="All statuses"
-                ariaLabel="Status filter"
-                options={ORDER_STATUS_FILTER_OPTIONS}
-                selected={normalizedStatus ?? ALL_ORDER_STATUSES_VALUE}
-                onValueChange={handleStatusChange}
-              />
+        <div className="@container border-b border-outline-variant/30 p-4">
+          <div className="flex min-w-0 flex-col gap-3 @[60rem]:flex-row @[60rem]:items-center">
+            <SearchInput
+              ref={searchInputRef}
+              value={searchInput}
+              onChange={handleQueryChange}
+              placeholder="Search all orders"
+              aria-label="Search orders"
+              containerClassName="h-12 min-w-0 bg-surface-container-high @[60rem]:flex-1"
+            />
+            <div className="grid min-w-0 grid-cols-1 gap-3 @xl:grid-cols-3 @[60rem]:flex @[60rem]:shrink-0">
+              <div className="min-w-0 @[60rem]:w-48">
+                <Select
+                  variant="filter"
+                  placeholder="All statuses"
+                  ariaLabel="Status filter"
+                  options={ORDER_STATUS_FILTER_OPTIONS}
+                  selected={normalizedStatus ?? ALL_ORDER_STATUSES_VALUE}
+                  onValueChange={handleStatusChange}
+                />
+              </div>
+              <div className="min-w-0 @[60rem]:w-52">
+                <Select
+                  variant="filter"
+                  placeholder="All shipping"
+                  ariaLabel="Shipping status filter"
+                  options={SHIPPING_STATUS_OPTIONS}
+                  selected={
+                    normalizedShippingStatus ?? ALL_SHIPPING_STATUS_VALUE
+                  }
+                  onValueChange={handleShippingStatusChange}
+                />
+              </div>
+              <div className="min-w-0 @[60rem]:w-52">
+                <Select
+                  variant="filter"
+                  placeholder="All payments"
+                  ariaLabel="Payment status filter"
+                  options={PAYMENT_STATUS_FILTER_OPTIONS}
+                  selected={normalizedPaymentStatus ?? ALL_PAYMENT_STATUS_VALUE}
+                  onValueChange={handlePaymentStatusChange}
+                />
+              </div>
             </div>
-            <div className="flex w-full min-w-0 gap-4 md:w-60 md:max-w-60 md:shrink-0">
-              <Select
-                variant="filter"
-                placeholder="All shipping statuses"
-                ariaLabel="Shipping status filter"
-                options={SHIPPING_STATUS_OPTIONS}
-                selected={normalizedShippingStatus ?? ALL_SHIPPING_STATUS_VALUE}
-                onValueChange={handleShippingStatusChange}
-              />
-            </div>
-            <div className="flex w-full min-w-0 gap-4 md:w-60 md:max-w-60 md:shrink-0">
-              <Select
-                variant="filter"
-                placeholder="All payment statuses"
-                ariaLabel="Payment status filter"
-                options={PAYMENT_STATUS_FILTER_OPTIONS}
-                selected={normalizedPaymentStatus ?? ALL_PAYMENT_STATUS_VALUE}
-                onValueChange={handlePaymentStatusChange}
-              />
-            </div>
-            <Button
-              disabled
-              variant="outline"
-              size="icon"
-              aria-label="Export orders"
-              className="size-11"
-            >
-              <Download className="size-4" aria-hidden />
-            </Button>
-            <Button
-              disabled
-              variant="outline"
-              size="icon"
-              aria-label="Print orders"
-              className="size-11"
-            >
-              <Printer className="size-4" aria-hidden />
-            </Button>
           </div>
         </div>
 
@@ -283,6 +267,8 @@ export default function OrdersPageContent() {
           <Table
             columns={ORDERS_TABLE_COLUMNS}
             data={orders}
+            isStackedOnMobile
+            stackedBy="container"
             getRowKey={(order, index) => order.id ?? `order-${index}`}
             renderRow={(order) => (
               <OrderTableRow

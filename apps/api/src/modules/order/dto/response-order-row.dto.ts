@@ -13,6 +13,9 @@ export class ResponseOrderCustomerDto {
   firstName!: string;
   lastName!: string;
   email!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  avatarUrl!: string | null;
 }
 
 /** One row of the order list (OROW); `user`, `items` and `payments` must be loaded. */
@@ -57,6 +60,7 @@ export class ResponseOrderRowDto {
       firstName: order.user.firstName,
       lastName: order.user.lastName,
       email: order.user.email,
+      avatarUrl: order.user.avatarUrl,
     };
     dto.status = order.status;
     dto.shippingStatus = order.shippingStatus;

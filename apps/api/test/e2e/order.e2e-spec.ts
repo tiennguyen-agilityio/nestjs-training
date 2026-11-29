@@ -53,7 +53,12 @@ interface ErrorBody {
 interface RowBody {
   id: string;
   orderNumber: string;
-  customer: { firstName: string; lastName: string; email: string };
+  customer: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    avatarUrl: string | null;
+  };
   status: string;
   shippingStatus: string;
   paymentStatus: string;
@@ -637,6 +642,7 @@ describe('OrderController (e2e)', () => {
           firstName: 'Order',
           lastName: 'Shopper',
           email: `${u1.clerkId}@example.com`,
+          avatarUrl: null,
         },
         itemCount: 2,
         paymentMethod: 'COD',
@@ -834,6 +840,7 @@ describe('OrderController (e2e)', () => {
           firstName: 'Order',
           lastName: 'Shopper',
           email: `${u1.clerkId}@example.com`,
+          avatarUrl: null,
         });
       }
     });
@@ -1179,7 +1186,12 @@ describe('OrderController (e2e)', () => {
           .get(`${ORDERS}/${encodeURIComponent(value)}`)
           .expect(200);
         const data = orderOf(response) as OrderBody & {
-          customer: { firstName: string; lastName: string; email: string };
+          customer: {
+            firstName: string;
+            lastName: string;
+            email: string;
+            avatarUrl: string | null;
+          };
         };
         expect(data.id).toBe(placed.id);
         expect(data.items).toHaveLength(1);
