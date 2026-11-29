@@ -136,4 +136,44 @@ describe('useCartStore', () => {
     expect(JSON.parse(saved).state.itemSnapshots).toEqual(order)
     expect(useCartStore.getState().itemSnapshots).toEqual(order)
   })
+  const addLine = (quantity: number, maxQuantity?: number) => {
+    const { id: _id, ...input } = line
+    useCartStore.getState().addItem({ ...input, quantity, maxQuantity })
+  }
+  const storedLine = () => useCartStore.getState().items[0]
+
+  it('addItem merges up to the incoming stock after a restock', () => {
+    useCartStore.setState({ items: [{ ...line, quantity: 3, maxQuantity: 3 }] })
+
+    addLine(7, 10)
+
+    expect(storedLine().quantity).toBe(10)
+    expect(storedLine().maxQuantity).toBe(10)
+  })
+
+  it('addItem never lowers an existing line', () => {
+    useCartStore.setState({ items: [{ ...line, quantity: 4, maxQuantity: 5 }] })
+
+    addLine(1, 2)
+
+    expect(storedLine().quantity).toBe(4)
+  })
+
+  it('addItem leaves a line unchanged when the incoming stock is 0', () => {
+    useCartStore.setState({ items: [{ ...line, quantity: 3, maxQuantity: 5 }] })
+
+    addLine(200, 0)
+
+    expect(storedLine().quantity).toBe(3)
+    expect(storedLine().maxQuantity).toBe(5)
+  })
+
+  it("addItem keeps the line's stock when the add brings none", () => {
+    useCartStore.setState({ items: [{ ...line, quantity: 2, maxQuantity: 5 }] })
+
+    addLine(9, undefined)
+
+    expect(storedLine().quantity).toBe(5)
+    expect(storedLine().maxQuantity).toBe(5)
+  })
 })

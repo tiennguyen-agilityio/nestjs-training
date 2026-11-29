@@ -10,21 +10,35 @@ import type {
   ServerCartItem,
 } from '@/types/cart'
 
-const DEFAULT_MAX_QUANTITY = 99
+/** The most units one cart line can hold, whatever the stock. */
+export const CART_LINE_MAX_QUANTITY = 99
 
 export const clampQuantity = (
   quantity: number,
-  maxQuantity = DEFAULT_MAX_QUANTITY,
+  maxQuantity = CART_LINE_MAX_QUANTITY,
 ): number => {
   if (maxQuantity <= 0) {
     if (!Number.isFinite(quantity)) return 0
     return Math.max(0, Math.trunc(quantity))
   }
 
-  const safeMax = Math.max(1, Math.min(maxQuantity, DEFAULT_MAX_QUANTITY))
+  const safeMax = Math.max(1, Math.min(maxQuantity, CART_LINE_MAX_QUANTITY))
 
   if (!Number.isFinite(quantity)) return 1
   return Math.max(1, Math.min(Math.trunc(quantity), safeMax))
+}
+
+/** How many more units of a variant the cart can take: its stock (at most `cap`) less what the cart holds. */
+export const cartRoomFor = (
+  items: CartItem[],
+  variantId: string,
+  stock: number,
+  cap = CART_LINE_MAX_QUANTITY,
+): number => {
+  const inCart =
+    items.find((item) => variantId !== '' && item.variantId === variantId)
+      ?.quantity ?? 0
+  return Math.max(Math.min(stock, cap) - inCart, 0)
 }
 
 /** A line the API flagged (server cart only); browser lines are never flagged. */

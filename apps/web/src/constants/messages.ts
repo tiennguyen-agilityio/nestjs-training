@@ -134,6 +134,9 @@ export const API_FALLBACK_ERRORS = {
 } as const
 
 export const SUCCESS_MESSAGES = {
+  CART_ITEM_ADDED: 'Added to cart',
+  CART_ITEM_ADDED_DETAIL: (quantity: number, name: string) =>
+    `${quantity} × ${name}`,
   ORDER_PLACED: 'Order placed successfully',
   ORDER_CANCELLED: 'Order cancelled',
   STOCK_RESTOCKED: 'Stock restocked',
@@ -203,6 +206,10 @@ export const NOTICE_MESSAGES = {
     RESERVED: (signed: string) => `${signed} reserved`,
     SYSTEM: 'System',
   },
+  /** Under Add to Cart when the guest cart already holds what can be bought. */
+  CART_HOLDS_ALL_STOCK: 'Your cart already holds all the stock that is left.',
+  CART_LINE_LIMIT: (max: number) =>
+    `Your cart already holds the most you can add (${max}).`,
   LOW_STOCK: (count: number) =>
     count === 0
       ? 'Stock levels are fine.'
