@@ -98,7 +98,7 @@ export const paymentStatusParams = (
   status: OrderPaymentStatus,
 ): unknown[] => [userId, userId, status];
 
-/** Order number, recipient and the customer's name and email, word by word, accents ignored. */
+/** Order number, recipient and the customer's name and email, word by word, case-insensitive. */
 const ORDER_SEARCH: Omit<SearchOptions<Order>, 'term'> = {
   fields: [
     'orderNumber',
@@ -108,7 +108,6 @@ const ORDER_SEARCH: Omit<SearchOptions<Order>, 'term'> = {
     'user.email',
   ],
   splitWords: true,
-  ignoreAccents: true,
 };
 
 export interface CreateOrderData {

@@ -18,8 +18,6 @@ export interface SearchOptions<T> {
    * match at least one field. Off: the whole term must match one field.
    */
   splitWords?: boolean;
-  /** Compare `unaccent(column)` with `unaccent(word)` (needs the extension). */
-  ignoreAccents?: boolean;
 }
 
 export interface OrderByOptions<T> {

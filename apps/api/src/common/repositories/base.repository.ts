@@ -4,7 +4,7 @@ import type {
   EntityRepository,
   FilterQuery,
 } from '@mikro-orm/core';
-import { ChangeSetType, LockMode, raw, RequestContext } from '@mikro-orm/core';
+import { ChangeSetType, LockMode, RequestContext } from '@mikro-orm/core';
 import { EntityManager } from '@mikro-orm/postgresql';
 import { BaseEntity } from '../entities/base.entity.js';
 import type { AuditableEntity } from '../entities/auditable.entity.js';
@@ -375,49 +375,17 @@ export abstract class BaseRepository<T extends BaseEntity> {
 
   /** One condition per field: the field contains the word (LIKE characters escaped). */
   private searchFieldsMatch(
-    { fields, ignoreAccents }: SearchOptions<T>,
+    { fields }: SearchOptions<T>,
     word: string,
   ): Record<string, unknown>[] {
     const pattern = `%${escapeLikePattern(word)}%`;
 
     return fields.map((field) => {
       const [first, nested] = field.split('.') as [string, string?];
-      const property = nested ?? first;
-      const match = ignoreAccents
-        ? this.unaccentMatch(nested ? first : null, property, pattern)
-        : { [property]: { $ilike: pattern } };
+      const match = { [nested ?? first]: { $ilike: pattern } };
 
       return nested ? { [first]: match } : match;
     });
-  }
-
-  /** `unaccent(<alias>.<column>) ilike unaccent(?)` on this entity or one relation. */
-  private unaccentMatch(
-    relation: string | null,
-    property: string,
-    pattern: string,
-  ): Record<string, unknown> {
-    let meta = this.em.getMetadata().get(this.entity);
-    if (relation) {
-      // Discovery sets `targetMeta` on every relation property.
-      meta = (
-        meta.properties[relation as never] as unknown as {
-          targetMeta: typeof meta;
-        }
-      ).targetMeta;
-    }
-    const properties = meta.properties as Record<
-      string,
-      { fieldNames: string[] }
-    >;
-    const column = properties[property].fieldNames[0];
-
-    return {
-      [raw(
-        (alias: string) => `unaccent(${alias}."${column}") ilike unaccent(?)`,
-        [pattern],
-      )]: [],
-    };
   }
 
   private buildFindOptions(
