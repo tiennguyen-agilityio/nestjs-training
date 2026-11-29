@@ -84,13 +84,19 @@ export const useCartStore = create<CartStoreState>()(
           )
 
           if (existing) {
+            // The product page sends the current stock; the line's own may be from an earlier add.
+            const limit = nextItem.maxQuantity ?? existing.maxQuantity
+            // No stock left: nothing is added and the line stays as it is.
+            if (limit !== undefined && limit <= 0) return state
+
             const nextItems = state.items.map((item) =>
               item.variantId === nextItem.variantId
                 ? {
                     ...item,
-                    quantity: clampQuantity(
-                      item.quantity + nextItem.quantity,
-                      item.maxQuantity,
+                    maxQuantity: limit,
+                    quantity: Math.max(
+                      item.quantity,
+                      clampQuantity(item.quantity + nextItem.quantity, limit),
                     ),
                   }
                 : item,

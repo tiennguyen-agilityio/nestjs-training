@@ -24,7 +24,12 @@ jest.mock('@/hooks/useProduct', () => ({
 
 // ProductPurchasePanel adds to the cart through useCart (Clerk + the API).
 jest.mock('@/hooks/useCart', () => ({
-  useCart: () => ({ addItem: jest.fn(async () => ({ ok: true })) }),
+  useCart: () => ({
+    addItem: jest.fn(async () => ({ ok: true })),
+    items: [],
+    isServerCart: false,
+    isLoading: false,
+  }),
 }))
 
 jest.mock('next/image', () => ({

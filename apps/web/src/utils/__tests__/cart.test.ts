@@ -5,6 +5,8 @@ import { ERROR_MESSAGES } from '@/constants/messages'
 import {
   buildCartTotals,
   calculateSubtotal,
+  CART_LINE_MAX_QUANTITY,
+  cartRoomFor,
   clampQuantity,
   countCartQuantity,
   countMergedLines,
@@ -51,6 +53,32 @@ describe('clampQuantity', () => {
   it('returns an integer value inside bounds', () => {
     expect(clampQuantity(2.8)).toBe(2)
     expect(clampQuantity(Number.NaN)).toBe(1)
+  })
+})
+
+describe('cartRoomFor', () => {
+  const cartWith = (quantity: number): CartItem[] => [
+    { ...cartItemsFixture[0], id: 'v1', variantId: 'v1', quantity },
+  ]
+
+  it('is the stock minus the quantity in the cart', () => {
+    expect(cartRoomFor(cartWith(2), 'v1', 5)).toBe(3)
+    expect(cartRoomFor([], 'v1', 5)).toBe(5)
+  })
+
+  it('is 0 when the cart holds all the stock', () => {
+    expect(cartRoomFor(cartWith(3), 'v1', 3)).toBe(0)
+    expect(cartRoomFor(cartWith(5), 'v1', 3)).toBe(0)
+  })
+
+  it('caps at the 99 line limit', () => {
+    expect(cartRoomFor(cartWith(99), 'v1', 150)).toBe(0)
+    expect(cartRoomFor(cartWith(90), 'v1', 150)).toBe(9)
+    expect(cartRoomFor([], 'v1', 150)).toBe(CART_LINE_MAX_QUANTITY)
+  })
+
+  it('matches no line for an empty variant id', () => {
+    expect(cartRoomFor(cartWith(2), '', 5)).toBe(5)
   })
 })
 
