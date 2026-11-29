@@ -3,13 +3,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRight, Quote } from 'lucide-react'
 
+import SalePrice from '@/components/SalePrice'
 import { buttonVariants } from '@/components/ui/button'
 import { EMPTY_IMAGE } from '@/constants/images'
 import { MENU } from '@/constants/nav'
 import { shopRoastDetailPath } from '@/constants/routes'
 import { fetchProducts } from '@/services/product'
 import { ProductStatus } from '@repo/constants'
-import { formatPrice } from '@/utils/common'
 import { mapProductToRoastCollection } from '@/utils/product'
 import { cn } from '@/utils/styles'
 
@@ -219,7 +219,11 @@ const HomePage = async () => {
                           {item.name}
                         </h3>
                         <span className="shrink-0 font-bold text-primary">
-                          {formatPrice(item.price)}
+                          <SalePrice
+                            price={item.salePrice}
+                            listPrice={item.price}
+                            listPriceClassName="text-xs"
+                          />
                         </span>
                       </div>
                       <p className="text-xs tracking-wider text-on-surface-variant uppercase">
