@@ -143,7 +143,7 @@ export function ProductPurchasePanel({
           disabled
           type="button"
           variant="outline"
-          className="h-12 w-full rounded-2xl border-2 border-primary bg-transparent font-semibold text-primary hover:bg-primary/5 dark:hover:bg-primary/10"
+          className="coming-soon h-12 w-full rounded-2xl border-2 border-primary bg-transparent font-semibold text-primary hover:bg-primary/5 dark:hover:bg-primary/10"
           onClick={handleWishlist}
         >
           <Heart className="size-4" aria-hidden />

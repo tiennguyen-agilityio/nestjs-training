@@ -30,7 +30,7 @@ const HeaderDashboard = ({ className }: HeaderDashboardProps) => {
           <SearchInput
             disabled
             aria-label="Search products"
-            containerClassName="h-9 min-w-0 w-full max-w-md"
+            containerClassName="coming-soon coming-soon-below h-9 min-w-0 w-full max-w-md"
           />
         </div>
         <div className="flex shrink-0 items-center justify-end gap-4 sm:gap-10">

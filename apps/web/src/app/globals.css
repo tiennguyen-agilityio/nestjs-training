@@ -337,3 +337,69 @@
     @apply font-headline text-on-surface;
   }
 }
+
+/*
+ * Hint for a control whose feature is not built yet: hovering shows a
+ * "Coming soon" bubble above it (`coming-soon-below` puts it underneath, for
+ * controls at the top of the viewport). A disabled control is dimmed with
+ * `opacity`, which would also fade the bubble, so the control returns to full
+ * opacity while hovered.
+ */
+@utility coming-soon {
+  position: relative;
+  cursor: not-allowed;
+
+  &::after {
+    /*
+     * Empty alt text keeps the hint out of the control's accessible name; the
+     * plain value first is the fallback for browsers without that syntax.
+     */
+    content: 'Coming soon';
+    content: 'Coming soon' / '';
+    position: absolute;
+    top: var(--coming-soon-top, auto);
+    bottom: var(--coming-soon-bottom, calc(100% + 0.375rem));
+    left: 50%;
+    z-index: 50;
+    padding: 0.125rem 0.375rem;
+    border-radius: var(--radius-sm);
+    background-color: var(--color-inverse-surface);
+    color: var(--color-inverse-on-surface);
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1rem;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    translate: -50% var(--coming-soon-shift, 0.25rem);
+    transition:
+      opacity 150ms ease-out,
+      translate 150ms ease-out;
+  }
+
+  /* Dark mode: a raised surface instead of the bright inverse one. */
+  &:is(.dark *)::after {
+    background-color: var(--color-surface-container-highest);
+    color: var(--color-on-surface);
+  }
+
+  /* Beats `disabled:opacity-50`, which has the same specificity. */
+  &:hover {
+    opacity: 1 !important;
+  }
+
+  &:hover::after {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+
+/* Set on the control, not on `::after`, so it never depends on rule order. */
+@utility coming-soon-below {
+  --coming-soon-top: calc(100% + 0.375rem);
+  --coming-soon-bottom: auto;
+  --coming-soon-shift: -0.25rem;
+}

@@ -46,7 +46,7 @@ export function ProductReviewsSection({
           type="button"
           variant="outline"
           size="sm"
-          className="w-full shrink-0 border-primary/30 sm:w-auto"
+          className="coming-soon w-full shrink-0 border-primary/30 sm:w-auto"
           onClick={() =>
             toast.info(
               'Reviews are read-only until we launch community accounts.',

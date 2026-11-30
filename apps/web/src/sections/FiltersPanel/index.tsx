@@ -133,7 +133,7 @@ export default function FiltersPanel({
         <p className="text-xs text-on-surface-variant">
           Join our subscription and get 15% off your first three months.
         </p>
-        <Button className="w-full rounded-full" size="sm" disabled>
+        <Button className="coming-soon w-full rounded-full" size="sm" disabled>
           Subscribe Now
         </Button>
       </section>

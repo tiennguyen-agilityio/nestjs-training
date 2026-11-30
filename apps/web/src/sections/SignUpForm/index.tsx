@@ -224,7 +224,7 @@ const SignUpForm = () => {
                               defaultChecked
                               disabled
                               label="Keep me signed in"
-                              wrapperClassName="gap-3 px-1"
+                              wrapperClassName="coming-soon w-fit gap-3 px-1"
                               className="size-5 border data-unchecked:border-outline-variant data-unchecked:bg-surface-container-low"
                               labelClassName="text-sm font-medium text-on-surface-variant"
                             />

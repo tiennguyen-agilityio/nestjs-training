@@ -192,7 +192,7 @@ export const PageContent = () => {
               variant="outline"
               size="icon"
               aria-label="Export products list"
-              className="size-11"
+              className="coming-soon coming-soon-below size-11"
             >
               <Download className="size-4" aria-hidden />
             </Button>
@@ -201,7 +201,7 @@ export const PageContent = () => {
               variant="outline"
               size="icon"
               aria-label="Print products list"
-              className="size-11"
+              className="coming-soon coming-soon-below size-11"
             >
               <Printer className="size-4" aria-hidden />
             </Button>

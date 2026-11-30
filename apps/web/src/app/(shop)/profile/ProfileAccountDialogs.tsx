@@ -28,7 +28,7 @@ export function ProfileAccountDialogs() {
           disabled
           type="button"
           variant="secondary"
-          className="w-auto px-6 bg-surface-container-highest text-base font-semibold text-primary hover:bg-surface-container-highest/80"
+          className="coming-soon w-auto px-6 bg-surface-container-highest text-base font-semibold text-primary hover:bg-surface-container-highest/80"
           onClick={() => setModal('email')}
         >
           Change Email
@@ -37,7 +37,7 @@ export function ProfileAccountDialogs() {
           disabled
           type="button"
           variant="secondary"
-          className="w-auto px-6 bg-surface-container-highest text-base font-semibold text-primary hover:bg-surface-container-highest/80"
+          className="coming-soon w-auto px-6 bg-surface-container-highest text-base font-semibold text-primary hover:bg-surface-container-highest/80"
           onClick={() => setModal('password')}
         >
           Change Password
