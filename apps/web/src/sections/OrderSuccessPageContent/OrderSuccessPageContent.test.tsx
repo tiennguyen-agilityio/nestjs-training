@@ -206,6 +206,41 @@ describe('OrderSuccessPageContent', () => {
     expect(screen.getByText('$87.24')).toBeInTheDocument()
   })
 
+  it('keeps the sections as wide as the screen and the item image unsquashed', () => {
+    withSnapshot(order)
+
+    render(<OrderSuccessPageContent />)
+
+    const reviewSection = screen
+      .getByRole('heading', { level: 2, name: 'Review Order' })
+      .closest('section')
+    expect(reviewSection?.parentElement).toHaveClass(
+      'grid-cols-1',
+      'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]',
+    )
+    const image = screen.getByRole('img', { name: 'Las Hermanas' })
+    expect(image.parentElement).toHaveClass('shrink-0', 'row-span-2')
+    const item = image.closest('article')
+    expect(item).toHaveClass(
+      'grid',
+      'grid-cols-[4rem_minmax(0,1fr)]',
+      'sm:flex',
+    )
+    expect(image.parentElement?.parentElement).toHaveClass(
+      'contents',
+      'sm:flex',
+    )
+    const price = item?.lastElementChild
+    expect(price).toHaveClass('col-start-2', 'sm:shrink-0', 'sm:text-right')
+    expect(price).toHaveTextContent('$68.40Qty: 3')
+    const productName = screen.getByText('Las Hermanas')
+    expect(productName).toHaveClass('line-clamp-2', 'sm:line-clamp-1')
+    expect(productName).not.toHaveClass('truncate')
+    const dateNote = screen.getByText(/Your beans are being prepared/)
+    expect(dateNote).toHaveClass('pl-4', 'sm:ml-6', 'sm:pl-8')
+    expect(dateNote).not.toHaveClass('ml-6', 'pl-8')
+  })
+
   it('shows Order Summary Unavailable for an old-shape snapshot', () => {
     withSnapshot({
       orderNumber: '#NB-216979',
