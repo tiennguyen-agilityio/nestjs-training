@@ -176,7 +176,7 @@ const OrderSuccessSummary = ({
         </p>
       </div>
 
-      <div className="mt-10 grid gap-5 lg:grid-cols-[1.35fr_1fr]">
+      <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <section className="rounded-2xl bg-surface-container-low p-7">
           <p className="text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
             Your Selection
@@ -190,10 +190,10 @@ const OrderSuccessSummary = ({
             {items.map((item: PlacedOrderItem) => (
               <article
                 key={item.id}
-                className="flex items-center justify-between gap-4"
+                className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:flex sm:justify-between sm:gap-4"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="relative size-16 overflow-hidden rounded-2xl bg-surface">
+                <div className="contents sm:flex sm:min-w-0 sm:items-center sm:gap-3">
+                  <div className="relative row-span-2 size-16 shrink-0 overflow-hidden rounded-2xl bg-surface">
                     <Image
                       src={item.productImage}
                       alt={item.productName}
@@ -203,7 +203,7 @@ const OrderSuccessSummary = ({
                     />
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-md font-semibold text-on-surface">
+                    <p className="line-clamp-2 text-md font-semibold text-on-surface sm:line-clamp-1">
                       {item.productName}
                     </p>
                     <p className="truncate text-sm text-on-surface-variant">
@@ -211,7 +211,7 @@ const OrderSuccessSummary = ({
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="col-start-2 flex items-baseline justify-between gap-2 sm:block sm:shrink-0 sm:text-right">
                   <p className="text-lg font-semibold text-on-surface">
                     {formatPrice(item.lineTotal)}
                   </p>
@@ -269,7 +269,7 @@ const OrderSuccessSummary = ({
             <h3 className="text-xs font-semibold tracking-[0.16em] text-primary uppercase">
               Order Date
             </h3>
-            <div className="mt-2 flex items-start justify-between align-center gap-4 ml-4">
+            <div className="mt-2 flex items-start justify-between align-center gap-4 sm:ml-4">
               <div className="text-on-surface text-center">
                 <p className="text-4xl font-semibold leading-none">
                   {monthLabel}
@@ -281,7 +281,7 @@ const OrderSuccessSummary = ({
                   {weekdayLabel}
                 </p>
               </div>
-              <p className="ml-6 text-sm text-on-surface-variant min-h-full border-l-2 pl-8">
+              <p className="text-sm text-on-surface-variant min-h-full border-l-2 pl-4 sm:ml-6 sm:pl-8">
                 Your beans are being prepared for roasting to ensure maximum
                 freshness upon arrival.
               </p>
