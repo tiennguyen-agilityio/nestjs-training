@@ -305,7 +305,7 @@ const OrderSuccessSummary = ({
         <button
           disabled
           type="button"
-          className="inline-flex items-center gap-2 transition-colors hover:text-on-surface"
+          className="coming-soon inline-flex items-center gap-2 opacity-50 transition-colors"
         >
           <Download className="size-4" aria-hidden />
           Download Invoice
@@ -313,7 +313,7 @@ const OrderSuccessSummary = ({
         <button
           disabled
           type="button"
-          className="inline-flex items-center gap-2 transition-colors hover:text-on-surface"
+          className="coming-soon inline-flex items-center gap-2 opacity-50 transition-colors"
         >
           <Share2 className="size-4" aria-hidden />
           Share Experience
@@ -321,7 +321,7 @@ const OrderSuccessSummary = ({
         <button
           disabled
           type="button"
-          className="inline-flex items-center gap-2 transition-colors hover:text-on-surface"
+          className="coming-soon inline-flex items-center gap-2 opacity-50 transition-colors"
         >
           <CircleHelp className="size-4" aria-hidden />
           Contact Roaster

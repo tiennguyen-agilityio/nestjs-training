@@ -228,7 +228,7 @@ export const PageContent = () => {
             variant="default"
             size="default"
             disabled
-            className="gap-2 px-8"
+            className="coming-soon gap-2 px-8"
           >
             <UserPlus className="size-4" aria-hidden />
             Invite User
@@ -281,7 +281,7 @@ export const PageContent = () => {
               variant="outline"
               size="icon"
               aria-label="Export users list"
-              className="size-11"
+              className="coming-soon coming-soon-below size-11"
             >
               <Download className="size-4" aria-hidden />
             </Button>
@@ -290,7 +290,7 @@ export const PageContent = () => {
               variant="outline"
               size="icon"
               aria-label="Print users list"
-              className="size-11"
+              className="coming-soon coming-soon-below size-11"
             >
               <Printer className="size-4" aria-hidden />
             </Button>

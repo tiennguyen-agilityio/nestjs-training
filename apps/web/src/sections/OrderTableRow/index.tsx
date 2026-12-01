@@ -51,7 +51,7 @@ export function OrderTableRow({
   onRequestDelete,
   onRequestStatusChange,
   // onRequestShippingStatusChange,
-  isDeleteDisabled = false,
+  // isDeleteDisabled = false,
   // isStatusDisabled = false,
   // isShippingStatusDisabled = false,
 }: OrderTableRowProps) {
@@ -66,7 +66,6 @@ export function OrderTableRow({
   } = order.customer || {}
   const avatarFallback = getNameInitials(firstName, lastName) || '?'
   const statusP = getOrderStatusPresentation(order.status)
-  const isDeleteActionDisabled = isDeleteDisabled
   const shipping = getShippingStatusPresentation(order.shippingStatus)
   const nextOrderStatuses = ORDER_TRANSITIONS[order.status]
   // const nextShippingStatuses = SHIPPING_TRANSITIONS[order.shippingStatus]
@@ -131,7 +130,7 @@ export function OrderTableRow({
             <DropdownMenuTrigger
               disabled
               aria-label={`Change order status for ${displayId}`}
-              className="inline-flex"
+              className="coming-soon inline-flex"
             >
               <Badge
                 className={cn(
@@ -237,14 +236,9 @@ export function OrderTableRow({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-9"
+            className="coming-soon size-9"
             disabled
             onClick={() => onRequestDelete?.(order)}
-            title={
-              isDeleteActionDisabled
-                ? 'Delete order in progress'
-                : 'Delete this order'
-            }
             aria-label={`Delete order ${displayId}`}
           >
             <Trash2 className="size-4" aria-hidden />

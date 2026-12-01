@@ -67,7 +67,7 @@ export const MobileNav = ({ className, items }: MobileNavProps) => {
           <SearchInput
             disabled
             aria-label="Search products"
-            containerClassName="h-11 w-full"
+            containerClassName="coming-soon h-11 w-full"
           />
         </div>
 

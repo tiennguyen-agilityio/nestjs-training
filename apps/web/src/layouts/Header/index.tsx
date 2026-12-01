@@ -71,7 +71,7 @@ const Header = ({ className, menu = MENU }: ShopHeaderProps) => {
             <SearchInput
               disabled
               aria-label="Search products"
-              containerClassName="h-9 max-w-[250px] md:h-10"
+              containerClassName="coming-soon coming-soon-below h-9 max-w-[250px] md:h-10"
             />
           </div>
 

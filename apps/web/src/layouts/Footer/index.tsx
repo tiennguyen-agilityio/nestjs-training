@@ -46,7 +46,7 @@ const Footer = () => {
           <button
             disabled
             type="button"
-            className="flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="coming-soon flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Website"
           >
             <Globe className="size-4" />
@@ -54,7 +54,7 @@ const Footer = () => {
           <button
             disabled
             type="button"
-            className="flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="coming-soon flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Email"
           >
             <Mail className="size-4" />
@@ -62,7 +62,7 @@ const Footer = () => {
           <button
             disabled
             type="button"
-            className="flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
+            className="coming-soon flex size-10 items-center justify-center rounded-full bg-surface-container-high text-primary transition-all enabled:hover:bg-primary enabled:hover:text-on-primary disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="Social"
           >
             <Camera className="size-4" />
